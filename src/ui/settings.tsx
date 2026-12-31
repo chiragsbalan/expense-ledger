@@ -133,8 +133,8 @@ export function Settings() {
       <Card title="Planning month">
         <F l="Month starts on" help="Overview, budgets, and monthly review use this range. Second-to-last weekday matches many salary cycles (December pay counts toward January).">
           <select value={plan.anchor} onChange={(e) => setPlan({ ...plan, anchor: e.target.value as PlanningAnchor })}>
-            <option value="calendar">Calendar month (1st – last day)</option>
-            <option value="penultimate">Second-to-last weekday (payday)</option>
+            <option value="calendar">Calendar month</option>
+            <option value="penultimate">Second-to-last weekday</option>
             <option value="last">Last weekday</option>
             <option value="day">Fixed day each month</option>
           </select>
