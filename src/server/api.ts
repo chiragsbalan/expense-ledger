@@ -14,6 +14,7 @@ import * as P from './planning';
 import * as I from './insights';
 import * as AI from './ai';
 import * as B from './backup';
+import * as Setup from './setup';
 import { generateAlerts } from './jobs';
 import { ensureOtherInvestmentItem } from './seed';
 import { USER_TABLES } from './schema';
@@ -33,6 +34,9 @@ const file = (body: string, name: string, type = 'text/csv; charset=utf-8') => n
 
 // ---- auth ----
 on('GET', 'health', async () => { await (await sys()).q('select 1'); return { ok: true }; }, { access: 'public' });
+const clientKey = (c: Ctx) => c.req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || c.req.headers.get('x-real-ip') || 'local';
+on('GET', 'setup/status', () => Setup.setupStatus(), { access: 'public' });
+on('POST', 'setup/complete', async (c) => { c.setCookie = await Setup.completeSetup(c.body, clientKey(c)); return { ok: true }; }, { access: 'public' });
 on('GET', 'me', async (c) => ({ user: c.user ?? null, needsSetup: !(await (await sys()).one('select 1 from users limit 1')) }), { access: 'public' });
 on('POST', 'login', async (c) => { c.setCookie = await auth.login(c.body.username, c.body.password); return { ok: true }; }, { access: 'public' });
 on('POST', 'logout', async (c) => { await auth.logout(c.cookie); c.setCookie = null; return { ok: true }; }, { access: 'public' });

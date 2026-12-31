@@ -10,6 +10,7 @@ import { Plan, Wishlist } from './plan';
 import { Insights, Review } from './insights';
 import { Admin, Alerts, Chat, Settings } from './settings';
 import { Guide } from './guide';
+import { SetupWizard } from './setup';
 import { normalizeTheme, storeTheme } from '../shared/theme';
 
 const PAGES: Record<string, [string, React.ComponentType]> = {
@@ -32,7 +33,7 @@ class Boundary extends React.Component<{ children: React.ReactNode }, { err: boo
 
 const Brand = () => <div className="brand"><i>₹</i>Ledger</div>;
 
-function Auth({ token, needsSetup }: { token?: string; needsSetup?: boolean }) {
+function Auth({ token }: { token?: string }) {
   const [inv, setInv] = useState<any>(null); const [v, setV] = useState({ username: '', name: '', password: '' });
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   useEffect(() => { if (token) api('invite/' + token).then((i) => { setInv(i); setV((p) => ({ ...p, name: i.kind === 'invite' ? i.label : '' })); }).catch(() => setErr('This link is invalid or has expired. Ask for a new one.')); }, [token]);
@@ -44,8 +45,7 @@ function Auth({ token, needsSetup }: { token?: string; needsSetup?: boolean }) {
   const creating = inv && inv.kind !== 'reset';
   return <div className="auth"><div className="card">
     <div style={{ marginLeft: -10 }}><Brand /></div>
-    {needsSetup && !token ? <><h2>Almost ready</h2><p className="muted" style={{ marginTop: 8 }}>Run this on the server to get your one-time setup link:</p><pre>./scripts/ledger setup</pre></>
-      : token && !inv ? <p className={err ? 'err' : 'muted'}>{err || 'Checking link…'}</p>
+    {token && !inv ? <p className={err ? 'err' : 'muted'}>{err || 'Checking link…'}</p>
       : <form className="stack" onSubmit={submit}>
         <h2>{!inv ? 'Sign in' : inv.kind === 'setup' ? 'Create the admin account' : inv.kind === 'reset' ? `New password for ${inv.username}` : "You're invited"}</h2>
         {creating && <F l="Your name"><input value={v.name} onChange={set('name')} required autoFocus autoComplete="name" /></F>}
@@ -67,7 +67,8 @@ export default function App() {
   if (fatal) return <div className="auth"><div className="card"><Brand /><p className="err">{fatal}</p><button className="btn" onClick={() => location.reload()}>Retry</button></div></div>;
   if (!me) return null;
   if (token) return <Auth token={token} />;
-  if (!me.user) return <Auth needsSetup={me.needsSetup} />;
+  if (!me.user && me.needsSetup) return <SetupWizard onDone={() => api('me').then(setMe)} />;
+  if (!me.user) return <Auth />;
   return <Shell />;
 }
 

@@ -14,13 +14,27 @@ Docker Compose includes a **`stock-api`** sidecar (same [Indian Stock Market API
 | `backup` | Nightly encrypted snapshot of the database and attachments |
 | `db` | PostgreSQL 17 |
 
-## First run
+## Quick start (Docker, recommended)
+
+```bash
+sudo apt install docker.io docker-compose-plugin age openssl
+git clone https://github.com/chiragsbalan/expense-ledger.git && cd expense-ledger
+chmod +x scripts/docker-up.sh
+./scripts/docker-up.sh
+```
+
+Open the URL printed in the terminal (default **http://localhost:8080**). The **setup wizard** checks database and backup services, creates your **admin account**, and optionally configures the **AI assistant**—no shell commands.
+
+Data and generated secrets live in **`.ledger-data/`** (override with `LEDGER_DATA_DIR`). **Copy `.ledger-data/secrets/backup.key` and `.ledger-data/.env` somewhere safe**; backups cannot be restored without the key.
+
+## First run (manual / existing installs)
 
 ```bash
 sudo apt install docker.io docker-cli docker-compose age openssl
 ./scripts/install.sh        # creates .env and secrets/backup.key, then starts everything
-./scripts/ledger setup      # prints a one-time link to create the admin account
 ```
+
+Open the app in a browser for the setup wizard, or run `./scripts/ledger setup` for a one-time invite link on the command line.
 
 **Copy `secrets/backup.key` somewhere safe outside this server and your Mac**, such as a password manager. Backups cannot be restored without it. Keep a copy of `.env` too.
 
