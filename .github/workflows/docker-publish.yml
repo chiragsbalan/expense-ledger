@@ -1,1 +1,60 @@
-git -C "/home/chirag/expense tracker" show main:.github/workflows/docker-publish.yml
+# Build and push images to GitHub Container Registry (like Docker Hub, tied to this repo).
+# After a successful run, packages appear at https://github.com/chiragsbalan?tab=packages
+# Set each package visibility to Public once so anyone can docker pull without logging in.
+name: Publish container images
+
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+env:
+  REGISTRY: ghcr.io
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - id: ledger-app
+            context: .
+            file: Dockerfile
+          - id: ledger-backup
+            context: deploy/backup
+            file: Dockerfile
+          - id: ledger-stock-api
+            context: deploy/stock-api
+            file: Dockerfile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/metadata-action@v5
+        id: meta
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository_owner }}/${{ matrix.id }}
+          tags: |
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+            type=sha,prefix=
+            type=semver,pattern={{version}},enable=${{ github.event_name == 'release' }}
+            type=semver,pattern={{major}}.{{minor}},enable=${{ github.event_name == 'release' }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: ${{ matrix.context }}
+          file: ${{ matrix.file }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
