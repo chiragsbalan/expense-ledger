@@ -1,8 +1,8 @@
 # Ledger
 
-Self-hosted personal finance for a household: each person has private data. Runs as Docker on your own server (PostgreSQL, web app, background jobs, encrypted backups).
+Self-hosted personal finance for a household: each person has private data. Run it on your Linux server with Docker (PostgreSQL, web app, background jobs, encrypted backups).
 
-## Install (Linux homelab)
+## Install (Linux)
 
 Install Docker, run the script over SSH, then finish setup in a browser on your phone or laptop.
 
