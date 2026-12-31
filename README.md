@@ -1,6 +1,8 @@
 # Ledger
 
-Self-hosted personal finance for a household: each person has private data. Run it on your Linux server with Docker (PostgreSQL, web app, background jobs, encrypted backups).
+Self-hosted personal finance for a household: each person has private data.
+
+Run it on your Linux server with Docker (PostgreSQL, web app, background jobs, encrypted backups).
 
 ## Install (Linux)
 
@@ -12,7 +14,9 @@ sudo apt install -y docker.io docker-compose-plugin age openssl curl unzip
 curl -fsSL https://raw.githubusercontent.com/chiragsbalan/expense-ledger/main/scripts/install.sh | bash
 ```
 
-The script asks you to choose a **port** and **LAN IP** for the app. Open the printed URL on any device on your network and complete the **setup wizard** (admin account, optional AI).
+The script asks you to choose a **port** and **LAN IP** for the app.
+
+Open the printed URL on any device on your network and complete the **setup wizard** (admin account, optional AI).
 
 Optional: `sudo usermod -aG docker "$USER"` then log in again to run Docker without `sudo`.
 
