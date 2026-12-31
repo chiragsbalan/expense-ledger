@@ -10,7 +10,10 @@ function copy(text: string, toast: any) {
 }
 function Secret({ title, text, note }: { title: string; text: string; note: string }) {
   const { modal, toast } = useApp();
-  return <Modal title={title} onClose={() => modal(null)}><p>{note}</p><pre data-testid="secret">{text}</pre><div className="mf"><button className="btn" onClick={() => copy(text, toast)}>Copy</button><button className="btn primary" onClick={() => modal(null)}>Done</button></div></Modal>;
+  const close = () => modal(null);
+  return <Modal title={title} onClose={close} foot={false}><p>{note}</p><pre data-testid="secret">{text}</pre>
+    <div className="mf"><span className="grow" /><button type="button" className="btn danger" onClick={close}>Cancel</button><button type="button" className="btn" onClick={() => copy(text, toast)}>Copy</button><button type="button" className="btn primary" onClick={close}>Done</button></div>
+  </Modal>;
 }
 
 export function Alerts() {
@@ -249,21 +252,21 @@ function ExternalBackupSetup() {
   };
   const cmd = token ? meta.cmd(origin, token) : '';
   return (
-    <Modal title="Set up external backup" onClose={() => modal(null)}>
+    <Modal title="Set up external backup" onClose={() => modal(null)} foot={false}>
       {!token ? <>
         <p className="muted">Choose where you want an extra copy of the encrypted server backup.</p>
         <div style={{ margin: '12px 0' }}>
           <Seg opts={[['mac', 'Mac'], ['windows', 'Windows'], ['linux', 'Linux']]} value={platform} onChange={(v) => setPlatform(v as BackupPlatform)} />
         </div>
         <p className="small muted">{meta.hint}</p>
-        <div className="mf"><button className="btn" onClick={() => modal(null)}>Cancel</button><button className="btn primary" disabled={busy} onClick={continueSetup}>{busy ? 'Creating…' : 'Continue'}</button></div>
+        <div className="mf"><span className="grow" /><button type="button" className="btn danger" onClick={() => modal(null)}>Cancel</button><button type="button" className="btn primary" disabled={busy} onClick={continueSetup}>{busy ? 'Creating…' : 'Continue'}</button></div>
       </> : <>
         <p className="small muted">Platform: <b>{meta.label}</b> · token shown only once</p>
         <p>1. <a href={`/api/admin/collector-script/${platform}`} download>{meta.file}</a></p>
         <p>2. Run this command on that {meta.label} computer:</p>
         <pre>{cmd}</pre>
         <p className="small muted">{meta.hint} Re-run install after downloading an updated script to pick up schedule changes.</p>
-        <div className="mf"><button className="btn" onClick={() => copy(cmd, toast)}>Copy command</button><button className="btn primary" onClick={() => modal(null)}>Done</button></div>
+        <div className="mf"><span className="grow" /><button type="button" className="btn danger" onClick={() => modal(null)}>Cancel</button><button type="button" className="btn" onClick={() => copy(cmd, toast)}>Copy command</button><button type="button" className="btn primary" onClick={() => modal(null)}>Done</button></div>
       </>}
     </Modal>
   );

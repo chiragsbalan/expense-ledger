@@ -130,13 +130,26 @@ export function NumIn({ v, set, ...rest }: { v: number | null | undefined; set: 
   return <input type="number" step="any" {...rest} value={v ?? ''} onChange={(e) => set(e.target.value === '' ? null : Number(e.target.value))} />;
 }
 
-export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
+/** Bottom bar for modals: red Cancel immediately left of any primary actions. */
+export function ModalFooter({ onCancel, children }: { onCancel: () => void; children?: React.ReactNode }) {
+  return (
+    <div className="mf">
+      <span className="grow" />
+      <button type="button" className="btn danger" onClick={onCancel}>Cancel</button>
+      {children}
+    </div>
+  );
+}
+
+export function Modal({ title, onClose, children, wide, foot }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean; /** Pass `false` when the body includes its own footer. */ foot?: false | React.ReactNode }) {
   useEffect(() => { const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose]);
+  const footer = foot === false ? null : (foot ?? <ModalFooter onCancel={onClose} />);
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={'modal' + (wide ? ' wide' : '')} role="dialog" aria-label={title}>
-        <div className="mh"><h2 style={{ fontSize: 18 }}>{title}</h2><button className="btn ghost sm" aria-label="Close" onClick={onClose}>✕</button></div>
+        <div className="mh"><h2 style={{ fontSize: 18 }}>{title}</h2></div>
         {children}
+        {footer}
       </div>
     </div>
   );
@@ -147,11 +160,11 @@ export function FormModal({ title, onSubmit, children, submit = 'Save', wide, ex
   const close = () => modal(null);
   const [err, setErr] = useState(''); const [busy, setBusy] = useState(false);
   return (
-    <Modal title={title} onClose={close} wide={wide}>
+    <Modal title={title} onClose={close} wide={wide} foot={false}>
       <form onSubmit={async (e) => { e.preventDefault(); setBusy(true); setErr(''); try { await onSubmit(); if (!keep) close(); await refresh(); } catch (x: any) { setErr(x.message); } finally { setBusy(false); } }}>
         <div className="form">{children}</div>
         {err && <div className="err" role="alert" style={{ marginTop: 12 }}>{err}</div>}
-        <div className="mf">{extra}<span className="grow" /><button type="button" className="btn" onClick={close}>Cancel</button><button className="btn primary" disabled={busy}>{busy ? 'Saving…' : submit}</button></div>
+        <div className="mf">{extra}<span className="grow" /><button type="button" className="btn danger" onClick={close}>Cancel</button><button className="btn primary" disabled={busy}>{busy ? 'Saving…' : submit}</button></div>
       </form>
     </Modal>
   );
