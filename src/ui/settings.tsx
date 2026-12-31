@@ -131,16 +131,18 @@ export function Settings() {
         </F>
       </Card>
       <Card title="Planning month">
-        <F l="Month starts on" help="Overview, budgets, and monthly review use this range. Second-to-last weekday matches many salary cycles (December pay counts toward January).">
-          <select value={plan.anchor} onChange={(e) => setPlan({ ...plan, anchor: e.target.value as PlanningAnchor })}>
-            <option value="calendar">Calendar month</option>
-            <option value="penultimate">Second-to-last weekday</option>
-            <option value="last">Last weekday</option>
-            <option value="day">Fixed day each month</option>
-          </select>
-        </F>
-        {plan.anchor === 'day' && <F l="Start day (1–31)"><input type="number" min={1} max={31} value={plan.day} onChange={(e) => setPlan({ ...plan, day: Number(e.target.value) || 1 })} /></F>}
-        <div className="full"><button type="button" className="btn" onClick={savePlan}>Save planning month</button></div>
+        <form className="form" onSubmit={(e) => { e.preventDefault(); savePlan(); }}>
+          <F l="Month starts on" help="Overview, budgets, and monthly review use this range. Second-to-last weekday matches many salary cycles (December pay counts toward January).">
+            <select value={plan.anchor} onChange={(e) => setPlan({ ...plan, anchor: e.target.value as PlanningAnchor })}>
+              <option value="calendar">Calendar month</option>
+              <option value="penultimate">Second-to-last weekday</option>
+              <option value="last">Last weekday</option>
+              <option value="day">Fixed day each month</option>
+            </select>
+          </F>
+          {plan.anchor === 'day' && <F l="Start day (1–31)" full><input type="number" min={1} max={31} value={plan.day} onChange={(e) => setPlan({ ...plan, day: Number(e.target.value) || 1 })} /></F>}
+          <div className="full"><button type="submit" className="btn">Save planning month</button></div>
+        </form>
       </Card>
       <Card title="Profile"><form className="form" onSubmit={(e) => { e.preventDefault(); act(() => api('profile', 'POST', { name }), 'Saved'); }}>
         <F l="Name"><input value={name} onChange={(e) => setName(e.target.value)} required /></F><F l="Username"><input value={b.user.username} disabled /></F><div className="full"><button className="btn">Save</button></div></form></Card>

@@ -108,7 +108,8 @@ tr.click { cursor: pointer; } tr.click:hover td { background: var(--panel2); }
 .seg button { border: 0; background: none; padding: 5px 11px; border-radius: 7px; cursor: pointer; font-size: 14px; color: var(--muted); }
 .seg button.on { background: var(--panel); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px rgba(0,0,0,.12); }
 .form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; } .form .full { grid-column: 1 / -1; }
-.f { display: flex; flex-direction: column; gap: 4px; min-width: 0; } .f > span:first-child { font-size: 13px; color: var(--muted); font-weight: 500; } .f small { color: var(--muted); font-size: 12px; }
+.f { display: flex; flex-direction: column; gap: 4px; min-width: 0; } .f > span:first-child { font-size: 13px; color: var(--muted); font-weight: 500; } .f small { color: var(--muted); font-size: 12px; line-height: 1.45; margin-top: 2px; }
+.card > .f + .full, .card > .f + .f + .full { margin-top: 12px; }
 .chk { display: flex; gap: 8px; align-items: center; cursor: pointer; }
 .err { color: var(--bad); font-size: 14px; }
 .overlay { position: fixed; inset: 0; background: rgba(10,15,12,.45); z-index: 50; display: flex; align-items: flex-start; justify-content: center; padding: 5vh 12px; overflow-y: auto; }
