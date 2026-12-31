@@ -120,6 +120,7 @@ export const RESOURCES: Record<string, Resource> = {
     f('loan_id', 'Loan', 'ref', { ref: 'loans', when: (v) => v.kind === 'emi' }),
     f('freq', 'Repeats', 'select', { req: true, def: 'monthly', options: FREQ_OPTS }),
     f('when_in_month', 'Day in month', 'select', { hidden: true, def: 'custom', options: opts(['custom', 'Custom date'], ['last', 'Last weekday'], ['penultimate', 'Second-to-last weekday']) }),
+    f('count_in_month', 'Count toward month', 'text', { when: (v) => v.kind === 'income', help: 'Optional label month (YYYY-MM). Use when pay lands in another calendar month but belongs in this planning month.' }),
     f('start_date', 'Starts on', 'date', { req: true }),
     f('end_date', 'Ends on', 'date'),
     f('next_date', 'Next date', 'date', { hidden: true }),

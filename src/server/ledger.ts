@@ -1,5 +1,5 @@
 import { Db, bad, notFound } from './db';
-import { fmtMoney, isDate, sum, today } from '../shared/util';
+import { fmtMoney, isDate, isMonth, sum, today } from '../shared/util';
 
 export const isMoney = (v: any) => Number.isSafeInteger(v) && Math.abs(v) <= 1e14;
 export function money(v: any, label = 'Amount', min = 1): number {
@@ -48,6 +48,7 @@ export interface TxnIn {
   person_id?: number | null; direction?: 'out' | 'in'; due_kind?: string; due_date?: string | null;
   count_saving?: boolean; holding_id?: number | null; units?: number | null; exclude_budget?: boolean | null;
   settle_expense_ids?: number[];
+  count_month?: string | null;
 }
 
 export const KINDS = ['expense', 'income', 'transfer', 'refund', 'emi', 'person', 'allocate', 'release', 'sell'];
@@ -419,10 +420,16 @@ export async function saveTxn(db: Db, input: TxnIn, opts: { id?: number; source?
     splits.push({ gross: amount, counted: 0, bucket: 'neutral', holding_id: h.id, label: `Sold ${h.name}` });
   }
 
+  let countMonth: string | null = null;
+  if (kind === 'income' && input.count_month != null && input.count_month !== '') {
+    if (!isMonth(input.count_month)) bad('Count toward month must be YYYY-MM');
+    countMonth = input.count_month;
+  }
   const row = {
     date, kind, payee, note: str(input.note), account_id: acct?.id ?? null, to_account_id: toAcct?.id ?? null,
     currency, rate, amount, base_amount: base, payer_id: payer?.id ?? null, refund_of: refundOf, loan_id: loanId,
-    input: { ...input, date, payee, rate: currency === 'INR' ? undefined : rate },
+    count_month: countMonth,
+    input: { ...input, date, payee, rate: currency === 'INR' ? undefined : rate, count_month: countMonth ?? undefined },
   };
   let t: any;
   if (opts.id) {

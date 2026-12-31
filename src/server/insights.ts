@@ -1,6 +1,8 @@
 import { Db } from './db';
 import { addDays, diffDays, fmtMoney, isDate, monthEnd, monthOf, monthStart, shiftMonth, sum, today } from '../shared/util';
 import { averages, breakdown, budgets, monthlySeries, totals } from './routine';
+import { loadPlanningPeriod, resolvePlanningMonth } from './period';
+import { formatPeriodSubtitle } from '../shared/period';
 import { cards, loans } from './credit';
 import { goals } from './goals';
 import { netWorth } from './wealth';
@@ -36,14 +38,18 @@ export async function analytics(db: Db, months = 6) {
 }
 
 export async function review(db: Db, month: string) {
-  const from = monthStart(month), to = monthEnd(month);
+  const cfg = await loadPlanningPeriod(db);
+  const { from, to } = resolvePlanningMonth(month, cfg);
   const prevM = shiftMonth(month, -1);
-  const cur = await totals(db, from, to), prev = await totals(db, monthStart(prevM), monthEnd(prevM));
-  const hist = (await monthlySeries(db, prevM, 3)).filter((h) => h.spend || h.income);
+  const prevB = resolvePlanningMonth(prevM, cfg);
+  const periodKey = cfg.anchor === 'calendar' ? null : month;
+  const prevKey = cfg.anchor === 'calendar' ? null : prevM;
+  const cur = await totals(db, from, to, periodKey), prev = await totals(db, prevB.from, prevB.to, prevKey);
+  const hist = (await monthlySeries(db, prevM, 3, cfg)).filter((h) => h.spend || h.income);
   const avg3 = hist.length ? Math.round(sum(hist, (h) => h.spend) / hist.length) : 0;
-  const g = await db.q(`select grp, coalesce(sum(counted) filter (where date>=$2),0)::bigint cur, coalesce(sum(counted) filter (where date<$2),0)::bigint prev from v_splits where bucket='spend' and date between $1 and $3 group by grp`, [monthStart(prevM), from, to]);
+  const g = await db.q(`select grp, coalesce(sum(counted) filter (where date>=$2),0)::bigint cur, coalesce(sum(counted) filter (where date<$2),0)::bigint prev from v_splits where bucket='spend' and date between $1 and $3 group by grp`, [prevB.from, from, to]);
   const top = await db.q(`select txn_id, date, item, payee, counted from v_splits where bucket='spend' and date between $1 and $2 order by counted desc limit 5`, [from, to]);
-  const b = await budgets(db, month);
+  const b = await budgets(db, month, cfg);
   const gl = await db.q(`select g.name, coalesce(sum(delta) filter (where delta>0),0)::bigint added, coalesce(-sum(delta) filter (where delta<0),0)::bigint used from v_goal_moves m join goals g on g.id=m.goal_id where m.date between $1 and $2 group by g.name`, [from, to]);
   const days = (await db.one(`select count(distinct date)::int n from v_splits where bucket='spend' and counted>0 and date between $1 and $2`, [from, to])).n;
   const t = today();
@@ -58,7 +64,8 @@ export async function review(db: Db, month: string) {
   if (b.length) notes.push(over.length ? `Over budget: ${over.map((x) => x.name).join(', ')}.` : 'Every budget stayed within its limit.');
   const saved = (await db.one('select rating, wins, improve, done from reviews where month=$1', [month])) ?? { rating: null, wins: '', improve: '', done: false };
   const past = await db.q('select month, rating, done from reviews order by month desc limit 24');
-  return { month, cur, prev, avg3, groups: g.filter((x) => x.cur).sort((a, b) => b.cur - a.cur), movers: movers.slice(0, 6), top, budgets: b, goals: gl, noSpendDays: Math.max(0, span - days), notes, saved, past };
+  const periodSubtitle = cfg.anchor === 'calendar' ? null : formatPeriodSubtitle(from, to);
+  return { month, from, to, periodSubtitle, planningPeriod: cfg, cur, prev, avg3, groups: g.filter((x) => x.cur).sort((a, b) => b.cur - a.cur), movers: movers.slice(0, 6), top, budgets: b, goals: gl, noSpendDays: Math.max(0, span - days), notes, saved, past };
 }
 export async function saveReview(db: Db, month: string, b: any) {
   const rating = Number(b.rating) >= 1 && Number(b.rating) <= 5 ? Math.trunc(b.rating) : null;

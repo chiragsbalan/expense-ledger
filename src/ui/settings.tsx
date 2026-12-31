@@ -85,10 +85,16 @@ function PasswordForm() {
   );
 }
 
+type PlanningAnchor = 'calendar' | 'penultimate' | 'last' | 'day';
+
 export function Settings() {
   const { b, refresh, go } = useApp(); const { act } = useAct(); const { modal } = useApp();
   const [name, setName] = useState(b.user.name);
   const [theme, setTheme] = useState<ThemePref>(() => normalizeTheme(b.theme ?? readStoredTheme()));
+  const [plan, setPlan] = useState<{ anchor: PlanningAnchor; day: number }>(() => ({
+    anchor: (b.planningPeriod?.anchor as PlanningAnchor) || 'calendar',
+    day: Number(b.planningPeriod?.day) || 1,
+  }));
   const keys = useData<any[]>('keys');
   const origin = location.origin;
   useEffect(() => {
@@ -97,6 +103,14 @@ export function Settings() {
     applyTheme(t);
     storeTheme(t);
   }, [b.theme]);
+  useEffect(() => {
+    setPlan({ anchor: (b.planningPeriod?.anchor as PlanningAnchor) || 'calendar', day: Number(b.planningPeriod?.day) || 1 });
+  }, [b.planningPeriod]);
+  const savePlan = () => act(async () => {
+    const body = plan.anchor === 'day' ? { anchor: 'day', day: plan.day } : { anchor: plan.anchor };
+    await api('planning-period', 'PUT', body);
+    refresh();
+  }, 'Saved');
   const setThemePref = (t: ThemePref) => act(async () => {
     setTheme(t);
     storeTheme(t);
@@ -112,6 +126,18 @@ export function Settings() {
         <F l="Theme" help="System follows your device light/dark setting">
           <Seg opts={[['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]} value={theme} onChange={(v) => setThemePref(v as ThemePref)} />
         </F>
+      </Card>
+      <Card title="Planning month">
+        <F l="Month starts on" help="Overview, budgets, and monthly review use this range. Second-to-last weekday matches many salary cycles (December pay counts toward January).">
+          <select value={plan.anchor} onChange={(e) => setPlan({ ...plan, anchor: e.target.value as PlanningAnchor })}>
+            <option value="calendar">Calendar month (1st – last day)</option>
+            <option value="penultimate">Second-to-last weekday (payday)</option>
+            <option value="last">Last weekday</option>
+            <option value="day">Fixed day each month</option>
+          </select>
+        </F>
+        {plan.anchor === 'day' && <F l="Start day (1–31)"><input type="number" min={1} max={31} value={plan.day} onChange={(e) => setPlan({ ...plan, day: Number(e.target.value) || 1 })} /></F>}
+        <div className="full"><button type="button" className="btn" onClick={savePlan}>Save planning month</button></div>
       </Card>
       <Card title="Profile"><form className="form" onSubmit={(e) => { e.preventDefault(); act(() => api('profile', 'POST', { name }), 'Saved'); }}>
         <F l="Name"><input value={name} onChange={(e) => setName(e.target.value)} required /></F><F l="Username"><input value={b.user.username} disabled /></F><div className="full"><button className="btn">Save</button></div></form></Card>

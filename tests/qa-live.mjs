@@ -53,7 +53,7 @@ await test('bootstrap covers accounts, cards, FX, people, goals, holdings, loans
 });
 
 await test('every read API returns 200', async () => {
-  const paths = ['bootstrap', 'dashboard', 'summary', 'txns', 'txns?deleted=1', 'txns?q=Amazon', 'txns?kind=transfer', 'txns?kind=emi', 'txns.csv', 'recurring', 'subscriptions', 'budgets', 'alerts', 'goals', 'accounts', 'cards', 'loans', 'people', 'rewards', 'portfolio', 'assets', 'networth', 'cashflow', 'planning', 'fire', 'wishlist', 'challenges', 'analytics', 'review', 'report', 'score', 'tax', 'keys', 'ai/config', 'export', 'chat', 'r/categories', 'r/groups', 'r/items', 'r/accounts', 'r/people', 'r/goals', 'r/holdings', 'r/loans', 'r/recurring', 'r/subscriptions', 'r/budgets', 'r/fx_rates', 'r/assets', 'r/policies', 'r/wishlist', 'r/challenges', 'r/reward_rules', 'r/redemptions', 'r/tax_entries', 'r/manual_gains'];
+  const paths = ['bootstrap', 'dashboard', 'summary', 'txns', 'txns?deleted=1', 'txns?q=Amazon', 'txns?kind=transfer', 'txns?kind=emi', 'txns.csv', 'recurring', 'subscriptions', 'budgets', 'alerts', 'goals', 'accounts', 'cards', 'loans', 'people', 'rewards', 'portfolio', 'assets', 'networth', 'cashflow', 'planning', 'fire', 'wishlist', 'challenges', 'analytics', 'review', 'report', 'score', 'keys', 'ai/config', 'export', 'chat', 'r/categories', 'r/groups', 'r/items', 'r/accounts', 'r/people', 'r/goals', 'r/holdings', 'r/loans', 'r/recurring', 'r/subscriptions', 'r/budgets', 'r/fx_rates', 'r/assets', 'r/policies', 'r/wishlist', 'r/challenges', 'r/reward_rules', 'r/redemptions'];
   for (const p of paths) {
     const r = await call('GET', p);
     ok(r.status === 200, p + ' -> ' + r.status + ' ' + JSON.stringify(r.data).slice(0, 180));
@@ -77,11 +77,21 @@ await test('transaction list covers kinds, splits, refunds, trash, search', asyn
   ok((await call('GET', 'txns?min=10000000')).data.total >= 1, 'large amount filter');
 });
 
-await test('dashboard, budgets, cards, people, wealth, tax have fixture signal', async () => {
+await test('planning month and dashboard ranges', async () => {
+  ok(boot.planningPeriod?.anchor === 'penultimate', 'QA uses payday planning month');
   const d = (await call('GET', 'dashboard')).data;
+  ok(d.from && d.to && d.from <= d.to, 'dashboard period range');
+  ok(d.periodSubtitle && /–/.test(d.periodSubtitle), 'period subtitle');
   ok(d.totals.income > 0 && d.totals.spend > 0, 'dashboard totals');
+  const rev = (await call('GET', 'review?month=' + d.month)).data;
+  ok(rev.from === d.from && rev.to === d.to, 'review matches dashboard period');
+});
+
+await test('dashboard, budgets, cards, people, wealth have fixture signal', async () => {
+  const d = (await call('GET', 'dashboard')).data;
   ok(d.pending.length >= 1, 'pending rent confirmation');
   const b = (await call('GET', 'budgets')).data;
+  ok(b.periodSubtitle, 'budgets period subtitle');
   ok(b.rows.length >= 5, 'budgets');
   ok(b.rows.some((x) => x.scope === 'all' && x.alert_pct === 90), 'overall budget uses the 90% default');
   ok(b.rows.some((x) => x.alert_pct === 70), 'custom alert threshold still stored');
@@ -94,8 +104,6 @@ await test('dashboard, budgets, cards, people, wealth, tax have fixture signal',
   ok(pf.rows.length >= 5 && pf.realised !== 0, 'portfolio and realised gain');
   const nw = (await call('GET', 'networth')).data;
   ok(nw.assets > 0 && nw.liabilities > 0, 'net worth');
-  const tax = (await call('GET', 'tax')).data;
-  ok(tax.input.salary > 0, 'tax salary');
   const loans = (await call('GET', 'loans')).data;
   const home = loans.find((l) => l.name === 'Home loan');
   ok((await call('GET', 'loans/' + home.id)).status === 200, 'loan schedule');
@@ -163,7 +171,7 @@ const pages = [
   ['/budgets', 'Budgets'],
   ['/goals', 'Goals'],
   ['/plan', 'Planning'],
-  ['/wishlist', 'Wishes & challenges'],
+  ['/wishlist', 'Wishlist & Challenges'],
   ['/accounts', 'Accounts'],
   ['/credit', 'Credit & loans'],
   ['/people', 'People'],
@@ -171,7 +179,6 @@ const pages = [
   ['/insurance', 'Insurance'],
   ['/insights', 'Insights'],
   ['/review', 'Monthly review'],
-  ['/tax', 'Tax'],
   ['/chat', 'Assistant'],
   ['/categories', 'Categories'],
   ['/alerts', 'Alerts'],

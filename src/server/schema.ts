@@ -71,11 +71,12 @@ create table if not exists txns (${base},
   date date not null, kind text not null, payee text not null default '', note text not null default '',
   account_id integer, to_account_id integer, currency text not null default 'INR', rate double precision not null default 1,
   amount bigint not null, base_amount bigint not null, payer_id integer, refund_of integer, loan_id integer,
-  source text, input jsonb not null default '{}', deleted_at timestamptz,
+  source text, count_month text, input jsonb not null default '{}', deleted_at timestamptz,
   ${fk('account_id', 'accounts')}, ${fk('to_account_id', 'accounts')}, ${fk('payer_id', 'people')},
   ${fk('refund_of', 'txns', 'set null')}, ${fk('loan_id', 'loans', 'set null')});
 create index if not exists txns_date on txns(user_id, date desc);
 create unique index if not exists txns_source on txns(user_id, source) where source is not null;
+alter table txns add column if not exists count_month text;
 
 create table if not exists splits (${base},
   txn_id integer not null, item_id integer, category_id integer, gross bigint not null, counted bigint not null,
@@ -131,7 +132,7 @@ create table if not exists chat_messages (${base}, role text not null, content t
 
 create or replace view v_splits with (security_invoker = true) as
   select s.*, t.date, t.kind, t.payee, t.note, t.account_id, t.source, t.currency, t.rate,
-         i.name as item, i.group_id, i.tax_tag, g.name as grp, coalesce(nullif(i.icon, ''), g.icon) as icon, c.name as category, coalesce(c.essential, false) as essential
+         i.name as item, i.group_id, i.tax_tag, g.name as grp, coalesce(nullif(i.icon, ''), g.icon) as icon, c.name as category, coalesce(c.essential, false) as essential, t.count_month
   from splits s join txns t on t.id = s.txn_id
   left join items i on i.id = s.item_id left join groups g on g.id = i.group_id left join categories c on c.id = s.category_id
   where t.deleted_at is null;
