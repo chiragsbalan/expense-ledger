@@ -12,7 +12,7 @@ async function main() {
     await db.q(`delete from invites where kind='setup'`);
     const i = await createInvite('setup', '', null, 7);
     console.log(`${base}/invite/${i.token}`);
-    console.log('(Or open the app in a browser — the setup wizard runs automatically when no users exist.)');
+    console.log('(Or open the app in a browser; the setup wizard runs when no users exist.)');
   } else if (cmd === 'invite') {
     console.log(`${base}/invite/${(await createInvite('invite', arg || '')).token}`);
   } else if (cmd === 'reset') {

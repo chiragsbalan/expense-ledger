@@ -38,7 +38,7 @@ async function proposeEmptyReason(db: Db, all: any[], open: any[], fromAccountId
   if (fromAccountId) {
     const acct = await get(db, 'accounts', fromAccountId, 'Account');
     const avail = await availableOutflow(db, fromAccountId, 0);
-    if (avail <= 0) return { code: 'from_empty', message: `Can't take money from ${acct.name} — ${fmtMoney(0, acct.currency)} available there.` };
+    if (avail <= 0) return { code: 'from_empty', message: `Can't take money from ${acct.name}. ${fmtMoney(0, acct.currency)} available there.` };
     const needsMove = open.some((g) => g.account_id && g.account_id !== fromAccountId);
     if (needsMove && avail < amount) {
       return { code: 'from_insufficient', message: `Only ${fmtMoney(avail, acct.currency)} is available in ${acct.name}, but you asked to allocate ${fmtMoney(amount, acct.currency)}.` };
@@ -61,8 +61,8 @@ async function proposeEmptyReason(db: Db, all: any[], open: any[], fromAccountId
     return {
       code: broke ? 'held_no_cash' : 'held_full',
       message: broke
-        ? `Can't allocate — ${name} has no cash left to earmark. Add money to that account first, or pick a from account that has funds.`
-        : `Can't earmark more in ${name} — every rupee there is already assigned to goals.`,
+        ? `Can't allocate. ${name} has no cash left to earmark. Fund that account or pick another source.`
+        : `Can't earmark more in ${name}. All cash there is already assigned to goals.`,
     };
   }
   return { code: 'blocked', message: "Can't allocate to any goal with the current limits. Try a smaller amount or a different from account." };

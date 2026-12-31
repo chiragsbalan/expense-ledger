@@ -42,6 +42,7 @@ export const RESOURCES: Record<string, Resource> = {
     f('icon', 'Icon (emoji)', 'text'),
     f('group_id', 'Group', 'ref', { ref: 'groups', req: true }),
     f('category_id', 'Default category', 'ref', { ref: 'categories', req: true }),
+    f('tax_tag', 'Tax tag', 'text', { def: 'none' }),
     f('favorite', 'Favourite', 'bool', { def: false }),
     f('archived', 'Archived', 'bool', { def: false }),
   ] },

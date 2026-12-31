@@ -354,7 +354,7 @@ export function Subscriptions() {
         return (
           <div className="li click" key={s.id} onClick={() => edit('subscriptions', s, { after: hist, ...subFormExtra })} style={{ opacity: ['active', 'trial'].includes(s.status) ? 1 : 0.55 }}>
             <div className="grow"><div className="row"><span className="b">{s.name}</span>{s.status !== 'active' && <Pill t={s.status === 'trial' ? 'warn' : ''}>{optLabel('subscriptions', 'status', s.status)}</Pill>}{prev !== null && <Pill t={s.price > prev ? 'bad' : 'good'}>{s.price > prev ? '▲' : '▼'} {pc(Math.abs(((s.price - prev) / (prev || 1)) * 100))}</Pill>}{s.auto_post && <span className="muted small" title="Records expenses automatically">↻</span>}</div>
-              <div className="small muted">{s.next_renewal && ['active', 'trial'].includes(s.status) ? `${s.status === 'trial' ? 'Trial ends' : 'Renews'} ${fd(s.next_renewal)} (${rel(s.next_renewal, b.today)})` : '—'}{s.end_date ? ` · Ends ${fd(s.end_date)}` : ''}{s.account ? ' · ' + s.account : ''}</div></div>
+              <div className="small muted">{s.next_renewal && ['active', 'trial'].includes(s.status) ? `${s.status === 'trial' ? 'Trial ends' : 'Renews'} ${fd(s.next_renewal)} (${rel(s.next_renewal, b.today)})` : 'No renewal date'}{s.end_date ? ` · Ends ${fd(s.end_date)}` : ''}{s.account ? ' · ' + s.account : ''}</div></div>
             <div className="right"><b><M v={s.price} cur={s.currency} /></b> <span className="small muted">/ {optLabel('subscriptions', 'cycle', s.cycle).toLowerCase()}</span><div className="small muted"><M v={s.yearly} cur={s.currency} whole /> a year</div></div>
           </div>);
       })}</div>}</Card>

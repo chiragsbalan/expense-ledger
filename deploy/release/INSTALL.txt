@@ -1,0 +1,19 @@
+Ledger: install from this zip (GitHub Release)
+==============================================
+
+You need: Docker with Compose, age, openssl (see README on GitHub for apt packages).
+
+1. Unzip this folder anywhere, e.g. ~/ledger
+2. cd into that folder
+3. Run:  chmod +x docker-up.sh && ./docker-up.sh
+4. Open the URL printed in the terminal (default http://localhost:8080)
+5. Complete the setup wizard in the browser (admin account, optional AI)
+6. (Optional) Admin → External backup: weekly copy to another Mac, Windows, or Linux PC
+
+This zip contains docker-compose.yml and docker-up.sh. On first start, Docker
+downloads the application images (from GitHub Container Registry, built from
+the expense-ledger repository).
+
+Keep .ledger-data/secrets/backup.key and .ledger-data/.env somewhere safe.
+
+More help: https://github.com/chiragsbalan/expense-ledger

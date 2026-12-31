@@ -159,7 +159,7 @@ function TradeForm({ h }: { h: any }) {
 function UnitsForm({ h }: { h: any }) {
   const { b } = useApp(); const [units, setUnits] = useState<number | null>(h.units); const [date, setDate] = useState(b.today);
   return <FormModal title="Adjust units" onSubmit={() => api(`holdings/${h.id}/units`, 'POST', { units_after: units, date })}>
-    <div className="full small muted">Use after a stock split, bonus shares, or merger when cash did not move—e.g. 10 shares become 20 after a 2:1 split, enter <b>20</b> as the new total. This adds a zero-cost buy or sell so FIFO lots stay consistent.</div>
+    <div className="full small muted">After a split or bonus with no cash move, enter the new unit total (e.g. <b>20</b> after 2:1). Adds a zero-cost trade so FIFO stays correct.</div>
     <F l="Effective date"><input type="date" value={date} required onChange={(e) => setDate(e.target.value)} /></F>
     <F l="Total units after adjustment"><NumIn v={units} set={setUnits} required /></F>
     <p className="full small muted" style={{ margin: 0 }}>Currently held: <b>{+h.units.toFixed(4)}</b></p>

@@ -50,16 +50,14 @@ export function SetupWizard({ onDone }: { onDone: () => void }) {
         <div style={{ marginLeft: -10 }}><Brand /></div>
         {step === 0 && <>
           <h2>Welcome</h2>
-          <p className="muted">Ledger is running. Create your admin account and optional AI settings here—no terminal commands.</p>
+          <p className="muted">Ledger is running. Create your admin account and optional AI settings here.</p>
           <div className="stack" style={{ marginTop: 16 }}>
             {checks ? <>
               <CheckRow ok label="Application" note="Connected to the ledger API." />
               <CheckRow ok={checks.database !== false} label="Database" note="PostgreSQL is reachable." />
               <CheckRow ok={checks.stockApi} label="Indian stock quotes" note={checks.stockApi === false ? 'Sidecar still starting; you can use the app without live stock prices.' : checks.stockApi === null ? 'Not configured.' : 'Quote service responded.'} />
-              <CheckRow ok={checks.backups?.configured ? (checks.backups.ok ?? true) : null} label="Encrypted backups" note={checks.backups?.message} />
             </> : <p className="muted">Checking services…</p>}
           </div>
-          {status?.hints?.backupKey && <p className="small muted" style={{ marginTop: 12 }}>Back up <code>{status.hints.backupKey}</code> outside this machine—restores need that key.</p>}
           {err && <div className="err" role="alert">{err}</div>}
           <button type="button" className="btn primary big" style={{ width: '100%', marginTop: 16 }} disabled={!status} onClick={() => setStep(1)}>Continue</button>
         </>}

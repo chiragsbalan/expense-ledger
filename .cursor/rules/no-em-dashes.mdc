@@ -1,0 +1,15 @@
+---
+description: No em dashes in user-facing copy or docs
+alwaysApply: true
+---
+
+# No em dashes (—)
+
+Do not use the Unicode em dash character (U+2014, `—`) anywhere in this project: UI strings, errors, CLI output, README, release notes, comments meant for users, or docs.
+
+Use short sentences, commas, colons, or parentheses instead. Prefer concise copy over long joined clauses.
+
+**Avoid:** joining two sentences with an em dash.  
+**Prefer:** `Backups are encrypted. Store the key off-server.`
+
+When editing existing text, shorten where it helps readability.
