@@ -25,13 +25,13 @@ jobs:
         include:
           - id: ledger-app
             context: .
-            file: Dockerfile
+            file: ./Dockerfile
           - id: ledger-backup
             context: deploy/backup
-            file: Dockerfile
+            file: deploy/backup/Dockerfile
           - id: ledger-stock-api
             context: deploy/stock-api
-            file: Dockerfile
+            file: deploy/stock-api/Dockerfile
     steps:
       - uses: actions/checkout@v4
 
