@@ -47,7 +47,7 @@ jobs:
           tag_name: ${{ steps.ver.outputs.tag }}
           name: Ledger ${{ steps.ver.outputs.tag }}
           body: |
-            Download **ledger-docker-${{ steps.ver.outputs.tag }}.zip**, unzip, run `./docker-up.sh`, then open the URL shown in the terminal.
+            Download **ledger-docker-${{ steps.ver.outputs.tag }}.zip**, unzip, run `./docker-up.sh` (port and LAN address), then open the printed URL from any device on your network.
 
             See `INSTALL.txt` inside the zip. Application images are downloaded automatically on first start.
           files: ledger-docker-${{ steps.ver.outputs.tag }}.zip
