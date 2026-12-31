@@ -10,7 +10,10 @@ function copy(text: string, toast: any) {
 }
 function Secret({ title, text, note }: { title: string; text: string; note: string }) {
   const { modal, toast } = useApp();
-  return <Modal title={title} onClose={() => modal(null)}><p>{note}</p><pre data-testid="secret">{text}</pre><div className="mf"><button className="btn" onClick={() => copy(text, toast)}>Copy</button><button className="btn primary" onClick={() => modal(null)}>Done</button></div></Modal>;
+  const close = () => modal(null);
+  return <Modal title={title} onClose={close} foot={false}><p>{note}</p><pre data-testid="secret">{text}</pre>
+    <div className="mf"><span className="grow" /><button type="button" className="btn danger" onClick={close}>Cancel</button><button type="button" className="btn" onClick={() => copy(text, toast)}>Copy</button><button type="button" className="btn primary" onClick={close}>Done</button></div>
+  </Modal>;
 }
 
 export function Alerts() {
@@ -85,10 +88,16 @@ function PasswordForm() {
   );
 }
 
+type PlanningAnchor = 'calendar' | 'penultimate' | 'last' | 'day';
+
 export function Settings() {
   const { b, refresh, go } = useApp(); const { act } = useAct(); const { modal } = useApp();
   const [name, setName] = useState(b.user.name);
   const [theme, setTheme] = useState<ThemePref>(() => normalizeTheme(b.theme ?? readStoredTheme()));
+  const [plan, setPlan] = useState<{ anchor: PlanningAnchor; day: number }>(() => ({
+    anchor: (b.planningPeriod?.anchor as PlanningAnchor) || 'calendar',
+    day: Number(b.planningPeriod?.day) || 1,
+  }));
   const keys = useData<any[]>('keys');
   const origin = location.origin;
   useEffect(() => {
@@ -97,6 +106,14 @@ export function Settings() {
     applyTheme(t);
     storeTheme(t);
   }, [b.theme]);
+  useEffect(() => {
+    setPlan({ anchor: (b.planningPeriod?.anchor as PlanningAnchor) || 'calendar', day: Number(b.planningPeriod?.day) || 1 });
+  }, [b.planningPeriod]);
+  const savePlan = () => act(async () => {
+    const body = plan.anchor === 'day' ? { anchor: 'day', day: plan.day } : { anchor: plan.anchor };
+    await api('planning-period', 'PUT', body);
+    refresh();
+  }, 'Saved');
   const setThemePref = (t: ThemePref) => act(async () => {
     setTheme(t);
     storeTheme(t);
@@ -112,6 +129,20 @@ export function Settings() {
         <F l="Theme" help="System follows your device light/dark setting">
           <Seg opts={[['system', 'System'], ['light', 'Light'], ['dark', 'Dark']]} value={theme} onChange={(v) => setThemePref(v as ThemePref)} />
         </F>
+      </Card>
+      <Card title="Planning month">
+        <form className="form" onSubmit={(e) => { e.preventDefault(); savePlan(); }}>
+          <F l="Month starts on" help="Overview, budgets, and monthly review use this range. Second-to-last weekday matches many salary cycles (December pay counts toward January).">
+            <select value={plan.anchor} onChange={(e) => setPlan({ ...plan, anchor: e.target.value as PlanningAnchor })}>
+              <option value="calendar">Calendar month</option>
+              <option value="penultimate">Second-to-last weekday</option>
+              <option value="last">Last weekday</option>
+              <option value="day">Fixed day each month</option>
+            </select>
+          </F>
+          {plan.anchor === 'day' && <F l="Start day (1–31)" full><input type="number" min={1} max={31} value={plan.day} onChange={(e) => setPlan({ ...plan, day: Number(e.target.value) || 1 })} /></F>}
+          <div className="full"><button type="submit" className="btn">Save planning month</button></div>
+        </form>
       </Card>
       <Card title="Profile"><form className="form" onSubmit={(e) => { e.preventDefault(); act(() => api('profile', 'POST', { name }), 'Saved'); }}>
         <F l="Name"><input value={name} onChange={(e) => setName(e.target.value)} required /></F><F l="Username"><input value={b.user.username} disabled /></F><div className="full"><button className="btn">Save</button></div></form></Card>
@@ -223,21 +254,21 @@ function ExternalBackupSetup() {
   };
   const cmd = token ? meta.cmd(origin, token) : '';
   return (
-    <Modal title="Set up external backup" onClose={() => modal(null)}>
+    <Modal title="Set up external backup" onClose={() => modal(null)} foot={false}>
       {!token ? <>
         <p className="muted">Choose where you want an extra copy of the encrypted server backup.</p>
         <div style={{ margin: '12px 0' }}>
           <Seg opts={[['mac', 'Mac'], ['windows', 'Windows'], ['linux', 'Linux']]} value={platform} onChange={(v) => setPlatform(v as BackupPlatform)} />
         </div>
         <p className="small muted">{meta.hint}</p>
-        <div className="mf"><button className="btn" onClick={() => modal(null)}>Cancel</button><button className="btn primary" disabled={busy} onClick={continueSetup}>{busy ? 'Creating…' : 'Continue'}</button></div>
+        <div className="mf"><span className="grow" /><button type="button" className="btn danger" onClick={() => modal(null)}>Cancel</button><button type="button" className="btn primary" disabled={busy} onClick={continueSetup}>{busy ? 'Creating…' : 'Continue'}</button></div>
       </> : <>
         <p className="small muted">Platform: <b>{meta.label}</b> · token shown only once</p>
         <p>1. <a href={`/api/admin/collector-script/${platform}`} download>{meta.file}</a></p>
         <p>2. Run this command on that {meta.label} computer:</p>
         <pre>{cmd}</pre>
         <p className="small muted">{meta.hint} Re-run install after downloading an updated script to pick up schedule changes.</p>
-        <div className="mf"><button className="btn" onClick={() => copy(cmd, toast)}>Copy command</button><button className="btn primary" onClick={() => modal(null)}>Done</button></div>
+        <div className="mf"><span className="grow" /><button type="button" className="btn danger" onClick={() => modal(null)}>Cancel</button><button type="button" className="btn" onClick={() => copy(cmd, toast)}>Copy command</button><button type="button" className="btn primary" onClick={() => modal(null)}>Done</button></div>
       </>}
     </Modal>
   );

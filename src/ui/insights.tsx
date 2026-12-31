@@ -96,7 +96,7 @@ export function Review() {
   const [m, setM] = useState(query.get('month') || (Number(b.today.slice(8)) <= 15 ? shiftMonth(monthOf(b.today), -1) : monthOf(b.today)));
   const q = useData('review?month=' + m);
   return (<>
-    <Head title="Monthly review" sub="Look back, note what went well and what to change."><MonthNav m={m} set={setM} /><button className="btn" onClick={() => print()}>Print</button></Head>
+    <Head title="Monthly review" sub={q.data?.periodSubtitle ? <>Planning month · <span className="muted">{q.data.periodSubtitle}</span></> : 'Look back, note what went well and what to change.'}><MonthNav m={m} set={setM} /><button className="btn" onClick={() => print()}>Print</button></Head>
     <Load q={q}>{(d) => (<>
       <div className="grid g4">{[['Spent', 'spend'], ['Set aside', 'save'], ['Income', 'income']].map(([l, k]) => <Stat key={k} l={l} v={<M v={d.cur[k]} whole />} s={<>Previous month <M v={d.prev[k]} whole /></>} />)}<Stat l="No-spend days" v={d.noSpendDays} s={d.avg3 ? <>3-month avg spend <M v={d.avg3} whole /></> : undefined} /></div>
       {d.notes.length > 0 && <div className="note">{d.notes.map((n: string) => <div key={n}>• <T s={n} /></div>)}</div>}

@@ -1,9 +1,11 @@
 import { Db, bad, notFound } from './db';
 import { monthEnd, monthOf, monthsBetween, monthStart, nextOccurrence, PER_YEAR, shiftMonth, sum, today, isDate } from '../shared/util';
+import { DEFAULT_PLANNING_PERIOD, periodBounds, periodElapsedFraction, periodForDate, periodKeysEnding, PlanningPeriod } from '../shared/period';
 import { fxMap, get, loanOutstanding, saveTxn, TxnIn } from './ledger';
 
 export function recurringInput(r: any, date: string, amount = r.amount): TxnIn {
-  const b = { kind: r.kind, date, amount, account_id: r.account_id, payee: r.name };
+  const b: TxnIn = { kind: r.kind, date, amount, account_id: r.account_id, payee: r.name };
+  if (r.kind === 'income' && r.count_in_month) b.count_month = r.count_in_month;
   if (r.kind === 'transfer') return { ...b, to_account_id: r.to_account_id };
   if (r.kind === 'emi') return { ...b, loan_id: r.loan_id };
   return { ...b, item_id: r.item_id, category_id: r.category_id, goal_id: r.goal_id, holding_id: r.holding_id, to_account_id: r.to_account_id };
@@ -94,21 +96,34 @@ export async function subscriptions(db: Db) {
   return { rows, yearly, monthly: Math.round(yearly / 12), trialYearly: sum(rows.filter((r) => r.status === 'trial' && running(r)), (r) => r.yearly_base) };
 }
 
-export async function budgets(db: Db, month = monthOf(today())) {
+export async function budgets(db: Db, month = monthOf(today()), cfg: PlanningPeriod = DEFAULT_PLANNING_PERIOD) {
+  const { from: periodFrom, to: periodTo } = periodBounds(month, cfg);
   const list = await db.q(`select b.*, coalesce(c.name,g.name,i.name,'All spending') name, coalesce(c.kind, ic.kind, 'spend') kind
     from budgets b left join categories c on c.id=b.category_id left join groups g on g.id=b.group_id left join items i on i.id=b.item_id left join categories ic on ic.id=i.category_id
-    where b.start_date <= $1 order by (b.scope='all') desc, b.id`, [monthEnd(month)]);
+    where b.start_date <= $1 order by (b.scope='all') desc, b.id`, [periodTo]);
   if (!list.length) return [];
-  const from = list.reduce((m, b) => (b.rollover && b.start_date < m ? b.start_date : m), monthStart(month));
-  const data = await db.q(`select to_char(date,'YYYY-MM') m, category_id, group_id, item_id, bucket, sum(counted)::bigint v from v_splits
-    where date between $1 and $2 and bucket in ('spend','save') and not exclude_budget group by 1,2,3,4,5`, [from, monthEnd(month)]);
+  const from = list.reduce((m, b) => (b.rollover && b.start_date < m ? b.start_date : m), periodFrom);
+  const raw = await db.q(`select date, category_id, group_id, item_id, bucket, counted from v_splits
+    where date between $1 and $2 and bucket in ('spend','save') and not exclude_budget`, [from, periodTo]);
+  const data: { m: string; category_id: number; group_id: number; item_id: number; bucket: string; v: number }[] = [];
+  const acc = new Map<string, number>();
+  for (const r of raw) {
+    const m = periodForDate(r.date, cfg);
+    const key = [m, r.category_id, r.group_id, r.item_id, r.bucket].join('\0');
+    acc.set(key, (acc.get(key) || 0) + Number(r.counted));
+  }
+  for (const [key, v] of acc) {
+    const [m, category_id, group_id, item_id, bucket] = key.split('\0');
+    data.push({ m, category_id: Number(category_id), group_id: Number(group_id), item_id: Number(item_id), bucket, v });
+  }
   const t = today();
-  const elapsed = month < monthOf(t) ? 1 : month > monthOf(t) ? 0 : Number(t.slice(8)) / Number(monthEnd(month).slice(8));
+  const elapsed = periodElapsedFraction(periodFrom, periodTo, t);
   return list.map((b) => {
     const match = (d: any) => (b.scope === 'category' ? d.category_id === b.category_id : b.scope === 'item' ? d.item_id === b.item_id : b.scope === 'group' ? d.group_id === b.group_id && d.bucket === 'spend' : d.bucket === 'spend');
     const rows = data.filter(match);
     const spent = sum(rows.filter((d) => d.m === month), (d) => d.v);
-    const carry = b.rollover ? b.amount * monthsBetween(b.start_date, month) - sum(rows.filter((d) => d.m < month), (d) => d.v) : 0;
+    const prior = b.rollover ? sum(rows.filter((d) => d.m < month), (d) => d.v) : 0;
+    const carry = b.rollover ? b.amount * monthsBetween(b.start_date, month) - prior : 0;
     const limit = b.amount + carry;
     return { ...b, spent, carry, limit, left: limit - spent, used: limit > 0 ? (spent / limit) * 100 : spent > 0 ? 100 : 0, projected: elapsed > 0 ? Math.round(spent / elapsed) : 0 };
   });
@@ -137,43 +152,28 @@ function applySettledSpend(t: any, adj: any) {
   };
 }
 
-export async function totals(db: Db, from: string, to: string) {
+const PERIOD_WHERE = `(bucket <> 'income' and date between $1 and $2) or (bucket = 'income' and (($3::text is null and date between $1 and $2) or ($3::text is not null and ((count_month is null and date between $1 and $2) or count_month = $3))))`;
+
+export async function totals(db: Db, from: string, to: string, periodMonth: string | null = null) {
   const t = await db.one(`select coalesce(sum(counted) filter (where bucket='spend'),0)::bigint spend,
     coalesce(sum(counted) filter (where bucket='save'),0)::bigint save,
     coalesce(sum(counted) filter (where bucket='income'),0)::bigint income,
     coalesce(sum(counted) filter (where bucket='spend' and essential),0)::bigint essential,
     coalesce(sum(counted) filter (where bucket='spend' and exclude_budget),0)::bigint from_goals
-    from v_splits where date between $1 and $2`, [from, to]);
+    from v_splits where ${PERIOD_WHERE}`, [from, to, periodMonth]);
   const adj = await db.one(`select ${SETTLE_PRORATE}`, [from, to]);
   return applySettledSpend(t, adj);
 }
 
-export async function monthlySeries(db: Db, endMonth: string, n: number) {
-  const start = shiftMonth(endMonth, -(n - 1));
-  const from = monthStart(start), to = monthEnd(endMonth);
-  const rows = await db.q(`select to_char(date,'YYYY-MM') as month,
-    coalesce(sum(counted) filter (where bucket='spend'),0)::bigint spend,
-    coalesce(sum(counted) filter (where bucket='save'),0)::bigint save,
-    coalesce(sum(counted) filter (where bucket='income'),0)::bigint income,
-    coalesce(sum(counted) filter (where bucket='spend' and essential),0)::bigint essential
-    from v_splits where date between $1 and $2 group by 1`, [from, to]);
-  const adj = await db.q(`select m.ym, coalesce(c.v,0)::bigint on_card, coalesce(ce.v,0)::bigint on_card_essential,
-    coalesce(p.v,0)::bigint card_pay, coalesce(e.v,0)::bigint emi_principal
-    from (select distinct to_char(d,'YYYY-MM') as ym from generate_series($1::date,$2::date,'1 day') d) m
-    left join (select to_char(s.date,'YYYY-MM') as ym, sum(s.counted)::bigint v from v_splits s join accounts a on a.id=s.account_id
-      where s.date between $1 and $2 and s.bucket='spend' and a.type='credit_card' group by 1) c using (ym)
-    left join (select to_char(s.date,'YYYY-MM') as ym, sum(s.counted)::bigint v from v_splits s join accounts a on a.id=s.account_id
-      where s.date between $1 and $2 and s.bucket='spend' and s.essential and a.type='credit_card' group by 1) ce using (ym)
-    left join (select to_char(t.date,'YYYY-MM') as ym, sum(t.base_amount)::bigint v from txns t join accounts a on a.id=t.to_account_id
-      where t.deleted_at is null and t.date between $1 and $2 and t.kind='transfer' and a.type='credit_card' group by 1) p using (ym)
-    left join (select to_char(t.date,'YYYY-MM') as ym, sum(t.base_amount - coalesce((select sum(s.counted) from splits s where s.txn_id=t.id and s.bucket='spend'),0))::bigint v
-      from txns t where t.deleted_at is null and t.date between $1 and $2 and t.kind='emi' group by 1) e using (ym)`, [from, to]);
-  const byM = Object.fromEntries(adj.map((r: any) => [r.ym, r]));
-  return Array.from({ length: n }, (_, i) => {
-    const m = shiftMonth(start, i);
-    const row = rows.find((r) => r.month === m) ?? { month: m, spend: 0, save: 0, income: 0, essential: 0 };
-    return applySettledSpend(row, byM[m] ?? { on_card: 0, on_card_essential: 0, card_pay: 0, emi_principal: 0 });
-  });
+export async function monthlySeries(db: Db, endMonth: string, n: number, cfg: PlanningPeriod = DEFAULT_PLANNING_PERIOD) {
+  const keys = periodKeysEnding(endMonth, n);
+  const out: any[] = [];
+  for (const m of keys) {
+    const { from, to } = periodBounds(m, cfg);
+    const row = await totals(db, from, to, cfg.anchor === 'calendar' ? null : m);
+    out.push({ month: m, spend: row.spend, save: row.save, income: row.income, essential: row.essential });
+  }
+  return out;
 }
 
 export async function dailySettledSpend(db: Db, from: string, to: string) {
@@ -191,15 +191,17 @@ export async function dailySettledSpend(db: Db, from: string, to: string) {
 }
 
 /** Average of up to the last 3 complete months with activity; falls back to the current month. */
-export async function averages(db: Db) {
-  const m = monthOf(today());
-  const s = (await monthlySeries(db, shiftMonth(m, -1), 3)).filter((r) => r.spend || r.income || r.save);
-  const use = s.length ? s : [await totals(db, monthStart(m), monthEnd(m))];
+export async function averages(db: Db, cfg: PlanningPeriod = DEFAULT_PLANNING_PERIOD) {
+  const m = periodForDate(today(), cfg);
+  const end = shiftMonth(m, -1);
+  const { from, to } = periodBounds(m, cfg);
+  const s = (await monthlySeries(db, end, 3, cfg)).filter((r) => r.spend || r.income || r.save);
+  const use = s.length ? s : [await totals(db, from, to, cfg.anchor === 'calendar' ? null : m)];
   const avg = (k: string) => Math.round(sum(use, (r: any) => r[k]) / use.length);
   return { spend: avg('spend'), save: avg('save'), income: avg('income'), essential: avg('essential'), months: s.length };
 }
 
-export async function breakdown(db: Db, from: string, to: string) {
+export async function breakdown(db: Db, from: string, to: string, periodMonth: string | null = null) {
   return db.q(`select category_id, category, bucket, group_id, grp, icon, item_id, item, sum(counted)::bigint v, count(*)::int n
-    from v_splits where date between $1 and $2 and bucket <> 'neutral' group by 1,2,3,4,5,6,7,8 order by v desc`, [from, to]);
+    from v_splits where ${PERIOD_WHERE} and bucket <> 'neutral' group by 1,2,3,4,5,6,7,8 order by v desc`, [from, to, periodMonth]);
 }

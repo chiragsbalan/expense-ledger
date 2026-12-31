@@ -42,6 +42,7 @@ async function populate(db: any) {
   const acct = (n: string) => id(db, 'select id from accounts where name=$1', n);
 
   await setSetting(db, 'setupGuide', { done: true, step: 20 });
+  await setSetting(db, 'planningPeriod', { anchor: 'penultimate' });
   await setSetting(db, 'fire', { retire_age: 50, spend: 600000, inflation: 6, returns: 10, swr: 4 });
 
   await crud.update(db, 'accounts', await acct('Bank account'), { name: 'HDFC Salary', opening: rs(185000), notes: 'Primary salary account' });
@@ -82,8 +83,8 @@ async function populate(db: any) {
   await crud.create(db, 'goals', { name: 'Old phone', kind: 'goal', target: rs(20000), archived: true, monthly: 0 });
   await crud.create(db, 'goals', { name: 'Behind goal', kind: 'goal', target: rs(500000), target_date: addDays(t, 40), monthly: rs(1000), priority: 3 });
 
-  const nifty = (await crud.create(db, 'holdings', { name: 'Nifty Index', asset_class: 'equity_mf', price: 185.4, units: 120, cost: rs(18000), bought_on: addMonths(t, -20), item_id: await item('Index fund SIP'), amfi_code: '120716' })).id;
-  await crud.create(db, 'holdings', { name: 'Short Debt', asset_class: 'debt_mf', price: 32.1, units: 200, cost: rs(6000), bought_on: addMonths(t, -10), item_id: await item('Mutual funds') });
+  const nifty = (await crud.create(db, 'holdings', { name: 'Nifty Index', asset_class: 'mf', price: 185.4, units: 120, cost: rs(18000), bought_on: addMonths(t, -20), item_id: await item('Index fund SIP'), amfi_code: '120716' })).id;
+  await crud.create(db, 'holdings', { name: 'Short Debt', asset_class: 'mf', price: 32.1, units: 200, cost: rs(6000), bought_on: addMonths(t, -10), item_id: await item('Mutual funds') });
   const infy = (await crud.create(db, 'holdings', { name: 'Infosys', asset_class: 'stock', price: 1620, units: 8, cost: rs(11200), bought_on: addMonths(t, -30), symbol: 'INFY', item_id: await item('Stocks') })).id;
   await crud.create(db, 'holdings', { name: 'US Total Market', asset_class: 'foreign', currency: 'USD', price: 240, units: 3, cost: rs(680), bought_on: addMonths(t, -14), symbol: 'VTI' });
   await crud.create(db, 'holdings', { name: 'Sovereign Gold', asset_class: 'gold', price: 7200, units: 4, cost: rs(26000), bought_on: addMonths(t, -40), item_id: await item('Gold') });
@@ -188,9 +189,9 @@ async function populate(db: any) {
   await crud.create(db, 'policies', { name: 'Travel cover', kind: 'travel', status: 'expired', premium: rs(900), renewal: addMonths(t, -6) });
   await addAttachment(db, 'policies', health.id, 'policy.png', PNG);
 
-  await crud.create(db, 'recurring', { name: 'Monthly salary', kind: 'income', amount: rs(120000), item_id: await item('Salary'), account_id: hdfc, start_date: addMonths(monthStart(m), 1), freq: 'monthly', mode: 'auto' });
+  await crud.create(db, 'recurring', { name: 'Monthly salary', kind: 'income', amount: rs(120000), item_id: await item('Salary'), account_id: hdfc, start_date: addMonths(monthStart(m), 1), freq: 'monthly', when_in_month: 'penultimate', mode: 'auto' });
   await crud.create(db, 'recurring', { name: 'House rent', kind: 'expense', amount: rs(28000), item_id: await item('Rent'), account_id: hdfc, start_date: monthStart(m), freq: 'monthly', mode: 'confirm' });
-  await crud.create(db, 'recurring', { name: 'Nifty SIP', kind: 'expense', amount: rs(10000), item_id: await item('Index fund SIP'), account_id: hdfc, holding_id: nifty, start_date: addDays(t, 5), freq: 'monthly', mode: 'auto' });
+  await crud.create(db, 'recurring', { name: 'Nifty SIP', kind: 'sip', amount: rs(10000), item_id: await item('Index fund SIP'), account_id: hdfc, holding_id: nifty, start_date: addDays(t, 5), freq: 'monthly', mode: 'auto' });
   await crud.create(db, 'recurring', { name: 'Wallet top-up', kind: 'transfer', amount: rs(1000), account_id: hdfc, to_account_id: paytm, start_date: addDays(t, 2), freq: 'weekly', mode: 'auto' });
   await crud.create(db, 'recurring', { name: 'Milk', kind: 'expense', amount: rs(60), item_id: await item('Groceries'), account_id: cash, start_date: addDays(t, -3), freq: 'daily', mode: 'auto' });
   await crud.create(db, 'recurring', { name: 'Paused gym', kind: 'expense', amount: rs(1500), item_id: await item('Fitness'), account_id: hdfc, start_date: addMonths(t, -2), freq: 'monthly', active: false });
@@ -201,7 +202,7 @@ async function populate(db: any) {
   await crud.update(db, 'subscriptions', music.id, { price: rs(139) });
   await crud.create(db, 'subscriptions', { name: 'ChatGPT trial', price: rs(1999), cycle: 'monthly', status: 'trial', trial_end: addDays(t, 5), item_id: await item('Software'), account_id: axis });
   await crud.create(db, 'subscriptions', { name: 'iCloud', price: rs(75), cycle: 'monthly', status: 'paused', next_renewal: addDays(t, 9), item_id: await item('Software'), account_id: hdfc });
-  await crud.create(db, 'subscriptions', { name: 'Old magazine', price: rs(499), cycle: 'yearly', status: 'cancelled', item_id: await item('Courses & books') });
+  await crud.create(db, 'subscriptions', { name: 'Old magazine', price: rs(499), cycle: 'yearly', status: 'cancelled', item_id: await item('Courses & books'), auto_post: false });
   await crud.create(db, 'subscriptions', { name: 'Domain', price: rs(899), cycle: 'yearly', status: 'active', next_renewal: addDays(t, 20), item_id: await item('Internet'), account_id: hdfc });
 
   await crud.create(db, 'budgets', { scope: 'all', amount: rs(70000), start_date: monthStart(shiftMonth(m, -3)), rollover: true });

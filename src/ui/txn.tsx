@@ -134,7 +134,7 @@ export function TxnForm({ init }: { init: any }) {
   const defAcct = spendable.find((a: any) => a.id === b.lastAccount)?.id ?? spendable[0]?.id ?? null;
   const [v, setV] = useState<any>(() => {
     if (edit) {
-      const i = { ...edit.input };
+      const i = { ...edit.input, count_month: edit.count_month ?? edit.input?.count_month ?? null };
       if (i.splits?.length === 1) { Object.assign(i, { ...i.splits[0], amount: i.amount }); delete i.splits; }
       return i;
     }
@@ -226,7 +226,7 @@ export function TxnForm({ init }: { init: any }) {
   const title = init.title || (edit ? `Edit ${KIND_LABEL[k].toLowerCase()}` : ['allocate', 'release', 'sell'].includes(k) ? KIND_LABEL[k] : k === 'refund' && v.refund_of ? 'Record refund' : 'Add transaction');
 
   return (
-    <Modal title={title} onClose={() => modal(null)}>
+    <Modal title={title} onClose={() => modal(null)} foot={false}>
       <form onSubmit={submit}>
         {!edit && !init.title && !v.refund_of && tabs.some(([x]) => x === k) && <div style={{ marginBottom: 12 }}><Seg opts={tabs} value={k} onChange={switchKind} /></div>}
         <div className="form">
@@ -285,6 +285,9 @@ export function TxnForm({ init }: { init: any }) {
             <CardUnsettled cardId={to.id} editTxnId={edit?.id} selected={v.settle_expense_ids || []} onChange={(settle_expense_ids, amount) => setV((p: any) => ({ ...p, settle_expense_ids, ...(amount != null ? { amount } : {}) }))} />
           )}
           <F l="Date"><input type="date" required value={v.date} onChange={(e) => set('date', e.target.value)} /></F>
+          {k === 'income' && <F l="Count toward month" help="Optional YYYY-MM when pay date and planning month differ (bonus, freelance). Blank uses the date and your planning month setting.">
+            <input type="month" value={v.count_month || ''} onChange={(e) => set('count_month', e.target.value || null)} />
+          </F>}
           {k === 'transfer' && to && acct && to.currency !== acct.currency && <F l={`Received in ${to.currency}`} help="Blank uses the current rate"><MoneyIn v={v.to_amount} set={(x) => set('to_amount', x)} /></F>}
           {cur !== 'INR' && <F l={`₹ per ${cur}`} help="Blank uses the current rate"><NumIn v={v.rate} placeholder={String(b.fx_rates.find((r: any) => r.code === cur)?.rate ?? '')} set={(x) => set('rate', x)} /></F>}
 
@@ -349,7 +352,8 @@ export function TxnForm({ init }: { init: any }) {
           {edit?.kind === 'expense' && <button type="button" className="btn" onClick={() => openTxn({ kind: 'refund', refund_of: edit.id, account_id: edit.account_id || defAcct, payee: edit.payee, amount: edit.amount, key: 'r' + edit.id, ...(edit.splits.length === 1 ? { item_id: edit.splits[0].item_id, category_id: edit.splits[0].category_id, goal_id: edit.splits[0].goal_id, exclude_budget: edit.splits[0].exclude_budget } : { splits: edit.splits.map((s: any) => ({ item_id: s.item_id, category_id: s.category_id, amount: s.gross, goal_id: s.goal_id, exclude_budget: s.exclude_budget })) }) })}>Refund</button>}
           {edit && simple && !v.refund_of && <button type="button" className="btn hide-m" onClick={() => openTxn({ ...edit.input, date: b.today, key: 'd' + edit.id })}>Duplicate</button>}
           <span className="grow" />
-          <button className="btn primary big" disabled={busy}>{busy ? 'Saving…' : edit ? 'Save' : 'Add'}</button>
+          <button type="button" className="btn danger" onClick={() => modal(null)}>Cancel</button>
+          <button className="btn primary" disabled={busy}>{busy ? 'Saving…' : edit ? 'Save' : 'Add'}</button>
         </div>
       </form>
     </Modal>

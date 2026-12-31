@@ -18,7 +18,9 @@ import * as Setup from './setup';
 import { generateAlerts } from './jobs';
 import { ensureOtherInvestmentItem } from './seed';
 import { USER_TABLES } from './schema';
-import { addDays, isMonth, monthEnd, monthOf, monthStart, shiftMonth, today } from '../shared/util';
+import { addDays, isMonth, monthOf, shiftMonth, today } from '../shared/util';
+import { formatPeriodSubtitle, periodBounds, periodKeysEnding } from '../shared/period';
+import { loadPlanningPeriod, resolvePlanningMonth, savePlanningPeriod } from './period';
 import { RESOURCES } from '../shared/resources';
 
 type Ctx = { req: Request; q: Record<string, string>; p: string[]; body: any; user: auth.User & { scope?: string }; cookie?: string; setCookie?: string | null; api: boolean };
@@ -61,8 +63,10 @@ U('GET', 'bootstrap', async (db, c) => {
   out.setupGuide = await getSetting(db, 'setupGuide', { done: false, step: 0 });
   const theme = await getSetting(db, 'theme', 'system');
   out.theme = theme === 'light' || theme === 'dark' || theme === 'system' ? theme : 'system';
+  out.planningPeriod = await loadPlanningPeriod(db);
   return out;
 }, false);
+U('PUT', 'planning-period', async (db, c) => savePlanningPeriod(db, c.body), false);
 U('PUT', 'theme', async (db, c) => {
   const t = c.body.theme;
   if (t !== 'system' && t !== 'light' && t !== 'dark') bad('Choose system, light, or dark');
@@ -114,16 +118,24 @@ U('POST', 'txns/recategorise', (db, c) => L.recategorise(db, ids(c), c.body.cate
 
 // ---- dashboard ----
 U('GET', 'summary', async (db, c) => {
-  const m = mon(c.q.month), from = monthStart(m), to = monthEnd(m);
-  return { month: m, totals: await R.totals(db, from, to), breakdown: await R.breakdown(db, from, to) };
+  const cfg = await loadPlanningPeriod(db);
+  const { month: m, from, to } = resolvePlanningMonth(c.q.month, cfg);
+  const pk = cfg.anchor === 'calendar' ? null : m;
+  return { month: m, from, to, periodSubtitle: cfg.anchor === 'calendar' ? null : formatPeriodSubtitle(from, to), totals: await R.totals(db, from, to, pk), breakdown: await R.breakdown(db, from, to, pk) };
 });
 U('GET', 'dashboard', async (db, c) => {
-  const m = mon(c.q.month), from = monthStart(m), to = monthEnd(m), pm = shiftMonth(m, -1);
+  const cfg = await loadPlanningPeriod(db);
+  const { month: m, from, to } = resolvePlanningMonth(c.q.month, cfg);
+  const pm = shiftMonth(m, -1);
+  const prevB = resolvePlanningMonth(pm, cfg);
+  const pk = cfg.anchor === 'calendar' ? null : m;
+  const prevPk = cfg.anchor === 'calendar' ? null : pm;
   return {
-    month: m, totals: await R.totals(db, from, to), prev: await R.totals(db, monthStart(pm), monthEnd(pm)),
-    breakdown: await R.breakdown(db, from, to), series: await R.monthlySeries(db, m, 6),
+    month: m, from, to, periodSubtitle: cfg.anchor === 'calendar' ? null : formatPeriodSubtitle(from, to), planningPeriod: cfg,
+    totals: await R.totals(db, from, to, pk), prev: await R.totals(db, prevB.from, prevB.to, prevPk),
+    breakdown: await R.breakdown(db, from, to, pk), series: await R.monthlySeries(db, m, 6, cfg),
     daily: await R.dailySettledSpend(db, from, to),
-    budgets: await R.budgets(db, m), pending: await R.pendingOccurrences(db),
+    budgets: await R.budgets(db, m, cfg), pending: await R.pendingOccurrences(db),
     recent: (await L.listTxns(db, { from, to, limit: '8' })).rows,
     upcoming: await db.q(`select * from (select r.name, r.next_date date, r.amount, r.kind, a.currency, '/recurring' link from recurring r join accounts a on a.id=r.account_id where r.active
       union all select s.name, s.next_renewal, s.price, 'expense', coalesce(a.currency,'INR'), '/subscriptions' from subscriptions s left join accounts a on a.id=s.account_id where s.status in ('active','trial')) x where date <= $1 order by date limit 6`, [addDays(today(), 14)]),
@@ -137,10 +149,15 @@ U('GET', 'recurring', async (db) => { await R.runRecurring(db); return { rows: a
 U('POST', 'occurrences/:id/:action', (db, c) => R.resolveOccurrence(db, id(c), c.p[1], c.body));
 U('GET', 'subscriptions', async (db) => { await R.runSubscriptions(db); return R.subscriptions(db); });
 U('GET', 'budgets', async (db, c) => {
-  const m = mon(c.q.month);
-  const suggest = await db.q(`select group_id, grp, round(sum(counted)/3.0)::bigint v from v_splits where bucket='spend' and not exclude_budget and date between $1 and $2 group by 1,2 order by 3 desc`, [monthStart(shiftMonth(m, -3)), monthEnd(shiftMonth(m, -1))]);
-  const excluded = (await R.totals(db, monthStart(m), monthEnd(m))).from_goals;
-  return { rows: await R.budgets(db, m), suggest, excluded };
+  const cfg = await loadPlanningPeriod(db);
+  const { month: m, from, to } = resolvePlanningMonth(c.q.month, cfg);
+  const pk = cfg.anchor === 'calendar' ? null : m;
+  const priorKeys = periodKeysEnding(shiftMonth(m, -1), 3);
+  const fromS = periodBounds(priorKeys[0], cfg).from;
+  const toS = periodBounds(priorKeys[priorKeys.length - 1], cfg).to;
+  const suggest = await db.q(`select group_id, grp, round(sum(counted)/3.0)::bigint v from v_splits where bucket='spend' and not exclude_budget and date between $1 and $2 group by 1,2 order by 3 desc`, [fromS, toS]);
+  const excluded = (await R.totals(db, from, to, pk)).from_goals;
+  return { month: m, from, to, periodSubtitle: cfg.anchor === 'calendar' ? null : formatPeriodSubtitle(from, to), rows: await R.budgets(db, m, cfg), suggest, excluded };
 });
 U('GET', 'alerts', async (db) => { await afterWrite(db); return db.q('select * from alerts order by read, created_at desc, id desc limit 200'); });
 U('POST', 'alerts/read', async (db, c) => { if (c.body.id) await db.q('update alerts set read=true where id=$1', [Number(c.body.id)]); else await db.q('update alerts set read=true'); return { ok: true }; });

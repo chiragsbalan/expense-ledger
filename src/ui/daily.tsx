@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { api, Bar, Bars, Card, Chk, COLORS, Donut, Empty, F, fd, fm, FormModal, groupSum, Head, ItemSelect, KV, Lines, Link, Load, M, MoneyIn, MonthNav, pc, Pill, qs, RefSelect, rel, Seg, StackedArea, Stat, useAct, useApp, useData, useEdit, useLookup } from './core';
 import { TxnRow } from './txn';
-import { addDays, daysInMonth, diffDays, monthEnd, monthOf, monthPaydayDate, monthStart, PER_YEAR, shiftMonth, sum } from '../shared/util';
+import { addDays, diffDays, monthEnd, monthOf, monthPaydayDate, monthStart, PER_YEAR, shiftMonth, sum } from '../shared/util';
 import { optLabel } from '../shared/resources';
 
 const Delta = ({ a, b, invert }: { a: number; b: number; invert?: boolean }) => {
@@ -51,15 +51,15 @@ export function Dashboard() {
   const [m, setM] = useState(monthOf(b.today));
   const [view, setView] = useState('category');
   const q = useData('dashboard?month=' + m);
-  const range = { from: monthStart(m), to: monthEnd(m) };
   return (<>
-    <Head title={`Hello, ${b.user.name.split(' ')[0]}`} sub="Here's where your money went."><MonthNav m={m} set={setM} /></Head>
+    <Head title={`Hello, ${b.user.name.split(' ')[0]}`} sub={q.data?.periodSubtitle ? <>Planning month · <span className="muted">{q.data.periodSubtitle}</span></> : "Here's where your money went."}><MonthNav m={m} set={setM} /></Head>
     <Load q={q}>{(d) => {
       const t = d.totals;
+      const range = { from: d.from, to: d.to };
       const out = d.breakdown.filter((r: any) => r.bucket !== 'income');
       const cats = b.categories.map((c: any) => ({ c, rows: out.filter((r: any) => r.category_id === c.id) })).filter((x: any) => x.rows.length);
-      let run = 0; const n = m === monthOf(b.today) ? Number(b.today.slice(8)) : daysInMonth(m);
-      const cum = Array.from({ length: n }, (_, i) => (run += d.daily.find((x: any) => Number(x.date.slice(8)) === i + 1)?.v || 0));
+      let run = 0; const n = diffDays(d.from, d.to) + 1;
+      const cum = Array.from({ length: n }, (_, i) => (run += d.daily.find((x: any) => x.date === addDays(d.from, i))?.v || 0));
       return (<>
         {d.count === 0 && b.setupGuide?.done && <div className="note">Start by setting opening balances in <Link to="/accounts">Accounts</Link>, check your <Link to="/categories">categories</Link>, then <a href="#" onClick={(e) => { e.preventDefault(); openTxn(); }}>add your first expense</a>. Press <b>N</b> anywhere to add one quickly.</div>}
         <Pending rows={d.pending} />
@@ -87,7 +87,7 @@ export function Dashboard() {
               { name: 'Left over', color: 'var(--c4)', values: d.series.map((s: any) => s.income - s.spend - s.save) },
             ]} />
           </Card>
-          <Card title="Spending through the month"><Lines labels={cum.map((_, i) => String(i + 1))} series={[{ name: 'Spent so far', color: 'var(--c2)', values: cum }]} h={180} /></Card>
+          <Card title="Spending through the month"><Lines labels={cum.map((_, i) => String(Number(addDays(d.from, i).slice(8))))} series={[{ name: 'Spent so far', color: 'var(--c2)', values: cum }]} h={180} /></Card>
           <Card title="Budgets" right={<Link to="/budgets">Manage</Link>}>{d.budgets.length ? d.budgets.slice(0, 5).map((x: any) => <BudgetBar key={x.id} b={x} />) : <Empty action={<Link className="btn" to="/budgets">Set a budget</Link>}>No budgets yet.</Empty>}</Card>
           <Card title="Recent" right={<Link to={'/transactions?' + qs(range)}>See all</Link>}>{d.recent.length ? <div className="list">{d.recent.map((x: any) => <TxnRow key={x.id} t={x} showDate />)}</div> : <Empty>No transactions.</Empty>}</Card>
           <div className="stack">
@@ -368,7 +368,7 @@ export function Budgets() {
   const q = useData('budgets?month=' + m);
   const add = (init: any = {}) => edit('budgets', undefined, { init: { start_date: monthStart(m), ...init } });
   return (<>
-    <Head title="Budgets" sub="Monthly limits for all spending, a category, a group or an item."><MonthNav m={m} set={setM} /><button className="btn primary" onClick={() => add()}>Add budget</button></Head>
+    <Head title="Budgets" sub={q.data?.periodSubtitle ? <>Planning month · <span className="muted">{q.data.periodSubtitle}</span></> : 'Monthly limits for all spending, a category, a group or an item.'}><MonthNav m={m} set={setM} /><button className="btn primary" onClick={() => add()}>Add budget</button></Head>
     <Load q={q}>{(d) => {
       const sug = d.suggest.filter((s: any) => s.v > 0 && !d.rows.some((r: any) => r.group_id === s.group_id));
       const round = (v: number) => Math.ceil(v / 50000) * 50000;

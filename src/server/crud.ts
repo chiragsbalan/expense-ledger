@@ -1,6 +1,6 @@
 import { Db, bad, notFound } from './db';
 import { RESOURCES, Field, isHoldingMf } from '../shared/resources';
-import { monthPaydayDate, nextOccurrence, emiFor, isDate, today, monthStart, monthOf } from '../shared/util';
+import { monthPaydayDate, nextOccurrence, emiFor, isDate, isMonth, today, monthStart, monthOf } from '../shared/util';
 
 const MONTHLY_FREQ = new Set(['monthly', 'quarterly', 'halfyearly', 'yearly']);
 const monthPayday = (r: any) => (MONTHLY_FREQ.has(r.freq) && (r.when_in_month === 'last' || r.when_in_month === 'penultimate') ? r.when_in_month : null);
@@ -122,6 +122,9 @@ async function before(db: Db, name: string, v: any, old: any, body: any) {
         else if (m.kind === 'sip' && !m.holding_id) bad('Choose which holding this buys into (add one under Wealth first)');
       }
       if (rk !== 'expense') { v.category_id = null; v.goal_id = null; v.holding_id = null; }
+      if (m.kind !== 'income') v.count_in_month = null;
+      else if (m.count_in_month != null && m.count_in_month !== '' && !isMonth(m.count_in_month)) bad('Count toward month must be YYYY-MM');
+      else if (!m.count_in_month) v.count_in_month = null;
       if (m.kind === 'income' || m.kind === 'emi') v.to_account_id = null;
       if (m.kind === 'transfer' || m.kind === 'emi') v.item_id = null;
       if (m.kind !== 'emi') v.loan_id = null;

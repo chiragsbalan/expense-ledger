@@ -11,7 +11,9 @@ import * as W from '../src/server/wealth';
 import * as P from '../src/server/planning';
 import * as I from '../src/server/insights';
 import { runUserJobs } from '../src/server/jobs';
-import { addDays, addMonths, emiFor, monthOf, monthStart, parseMoney, shiftMonth, today, fmtMoney } from '../src/shared/util';
+import { addDays, addMonths, emiFor, monthOf, monthStart, monthPaydayDate, parseMoney, shiftMonth, today, fmtMoney } from '../src/shared/util';
+import { periodBounds, periodForDate } from '../src/shared/period';
+import { setSetting } from '../src/server/db';
 
 const rs = (n: number) => n * 100;
 let passed = 0;
@@ -34,6 +36,10 @@ async function main() {
     assert.equal(Math.round(emiFor(1000000, 10, 120)), 13215);
     assert.equal(fmtMoney(rs(10000000), 'INR', { compact: true }), '₹1 Cr');
     assert.deepEqual(L.apportion(100, [1, 1, 1]).reduce((a, b) => a + b), 100);
+    const decPay = monthPaydayDate('2025-12', 'penultimate');
+    const jan = periodBounds('2026-01', { anchor: 'penultimate' });
+    assert.ok(decPay >= jan.from && decPay <= jan.to, 'December payday falls in January planning month');
+    assert.equal(periodForDate(decPay, { anchor: 'penultimate' }), '2026-01');
   });
 
   await asUser(u1.id, async (db) => {
@@ -141,6 +147,18 @@ async function main() {
       const pay2 = await L.saveTxn(db, { kind: 'transfer', account_id: bank.id, to_account_id: card.id, amount: rs(200) });
       await C.syncCardSettlements(db, pay2.id, [e2.id], pay2);
       assert.equal((await C.unsettledCardCharges(db, card.id)).length, 0);
+    });
+    await test('planning month income', async () => {
+      await setSetting(db, 'planningPeriod', { anchor: 'penultimate' });
+      const pay = monthPaydayDate(shiftMonth(m, -1), 'penultimate');
+      await L.saveTxn(db, { kind: 'income', date: pay, account_id: bank.id, item_id: await item('Salary'), amount: rs(75000), payee: 'Employer' });
+      const label = periodForDate(pay, { anchor: 'penultimate' });
+      const { from, to } = periodBounds(label, { anchor: 'penultimate' });
+      assert.equal((await R.totals(db, from, to, label)).income, rs(75000));
+      await L.saveTxn(db, { kind: 'income', date: pay, account_id: bank.id, item_id: await item('Salary'), amount: rs(5000), payee: 'Bonus', count_month: shiftMonth(label, 1) });
+      const nxt = shiftMonth(label, 1);
+      const nb = periodBounds(nxt, { anchor: 'penultimate' });
+      assert.equal((await R.totals(db, nb.from, nb.to, nxt)).income, rs(5000));
     });
     await test('recurring catches up and is idempotent', async () => {
       const start = addMonths(t, -3);
