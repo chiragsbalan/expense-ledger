@@ -1,1 +1,56 @@
-git -C "/home/chirag/expense tracker" show main:.github/workflows/release.yml
+# Attach a small install zip to GitHub Releases (compose + script + instructions).
+# The heavy application images are still pulled by Docker on first run (see INSTALL.txt).
+name: Release install bundle
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag label (e.g. v1.0.0)'
+        required: true
+        default: v1.0.0
+
+permissions:
+  contents: write
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version
+        id: ver
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "tag=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "tag=${GITHUB_REF#refs/tags/}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Pack install zip
+        run: |
+          TAG="${{ steps.ver.outputs.tag }}"
+          mkdir -p bundle
+          cp docker-compose.release.yml bundle/docker-compose.yml
+          cp scripts/docker-up.sh bundle/docker-up.sh
+          cp deploy/release/INSTALL.txt bundle/INSTALL.txt
+          chmod +x bundle/docker-up.sh
+          (cd bundle && zip -r "../ledger-docker-${TAG}.zip" .)
+          ls -la "ledger-docker-${TAG}.zip"
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.ver.outputs.tag }}
+          name: Ledger ${{ steps.ver.outputs.tag }}
+          body: |
+            Download **ledger-docker-${{ steps.ver.outputs.tag }}.zip**, unzip, run `./docker-up.sh`, then open the URL shown in the terminal.
+
+            See `INSTALL.txt` inside the zip. Application images are downloaded automatically on first start.
+          files: ledger-docker-${{ steps.ver.outputs.tag }}.zip
+          generate_release_notes: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
