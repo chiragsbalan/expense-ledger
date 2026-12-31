@@ -27,7 +27,7 @@ export async function requestBackup() {
 }
 export async function createCollector(name: string) {
   const t = 'bk_' + token(30);
-  await (await sys()).insert('collectors', { name: String(name || 'Mac').slice(0, 60), token_hash: sha(t) });
+  await (await sys()).insert('collectors', { name: String(name || 'External').slice(0, 60), token_hash: sha(t) });
   return { token: t };
 }
 export async function collectorFor(t: string) {
@@ -46,7 +46,6 @@ export async function backupStatus() {
   const last = collectors.reduce((m: any, c) => (c.last_collected && (!m || c.last_collected > m) ? c.last_collected : m), null);
   const status = await fs.readFile(path.join(BACKUP_DIR, 'status.json'), 'utf8').then(JSON.parse).catch(() => null);
   const pending = await fs.stat(path.join(BACKUP_DIR, '.request')).then(() => true, () => false);
-  const stale = !last || Date.now() - new Date(last).getTime() > 3 * 86400e3;
   const noRecent = !files[0] || Date.now() - new Date(files[0].created).getTime() > 36 * 3600e3;
-  return { files, collectors, lastCollected: last, stale, noRecent, status, pending, worker: await getState('worker', null) };
+  return { files, collectors, lastCollected: last, noRecent, status, pending, worker: await getState('worker', null) };
 }

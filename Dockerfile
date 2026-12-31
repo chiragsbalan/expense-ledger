@@ -16,7 +16,7 @@ COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 COPY --from=build /app/public ./public
 COPY --from=build /app/dist/worker.js /app/dist/cli.js ./dist/
-COPY --from=build /app/scripts/mac-collector.sh ./scripts/
+COPY --from=build /app/scripts/external-backup-*.sh /app/scripts/external-backup-windows.ps1 /app/scripts/mac-collector.sh ./scripts/
 USER node
 EXPOSE 3000
 CMD ["node", "server.js"]

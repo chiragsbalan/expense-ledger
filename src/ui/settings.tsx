@@ -158,7 +158,6 @@ export function Admin() {
   return (<>
     <Head title="Admin" sub="Manage access and backups. Other people's finances are never shown here." />
     <Load q={q}>{(d) => { const bk = d.backup; return (<div className="stack">
-      {bk.stale && <div className="note bad" role="alert"><b>No backup collected in the last 3 days.</b> {bk.lastCollected ? `Last pickup was ${fdt(bk.lastCollected)}.` : 'Set up the Mac collector below.'}</div>}
       {bk.status?.error && <div className="note bad"><b>Last backup failed:</b> {bk.status.error}</div>}
       {bk.noRecent && !bk.status?.error && <div className="note warn">No backup has been made in the last 36 hours.</div>}
       <Card title="People" right={<button className="btn sm primary" onClick={() => { const l = prompt('Who is this invite for?'); if (l !== null) show(api('admin/invites', 'POST', { label: l }), 'Invite link', 'Send this link to them. It works once and expires in 7 days.'); }}>Invite someone</button>}>
@@ -172,23 +171,74 @@ export function Admin() {
           <KV k="Last collected">{fdt(bk.lastCollected)}</KV><KV k="Background worker">{bk.worker ? fdt(bk.worker.at) + (bk.worker.failed ? ` (${bk.worker.failed} failed)` : '') : 'Not seen yet'}</KV>
           <div className="list" style={{ marginTop: 8 }}>{bk.files.map((f: any) => <div className="li" key={f.name}><span className="grow">{fdt(f.created)}</span><span className="small muted">{size(f.size)}</span><a className="btn sm" href={`/api/admin/backups/${f.name}`}>Download</a></div>)}</div>
           {!bk.files.length && <Empty>No backups yet.</Empty>}
-          <p className="small muted" style={{ marginTop: 8 }}>The server keeps only the 3 newest backups; older files are removed when a new one is created. Backups are encrypted—keep a second copy of the backup key somewhere other than your Mac.</p>
+          <p className="small muted" style={{ marginTop: 8 }}>Keeps the 3 newest encrypted backups. Store the backup key off this server.</p>
         </Card>
-        <Card title="Mac collector" right={<button className="btn sm primary" onClick={async () => { const r = await act(() => api('admin/collectors', 'POST', { name: 'Mac' })); if (r) modal(<Collector token={r.token} />); }}>Set up</button>}>
-          <p className="small muted">Your Mac fetches the newest server backup every Sunday at 10:00 (local time) and keeps only that one encrypted file.</p>
+        <Card title="External backup" right={<button className="btn sm primary" onClick={() => modal(<ExternalBackupSetup />)}>Set up</button>}>
+          <p className="small muted">Another computer can fetch the server backup every Sunday at 10:00 (local time) and keeps only the latest copy.</p>
           <div className="list">{bk.collectors.map((c: any) => <div className="li" key={c.id}><div className="grow"><b>{c.name}</b><div className="small muted">Checked in {fdt(c.last_seen)} · collected {fdt(c.last_collected)}</div></div><button className="btn sm danger" onClick={() => confirm('Revoke this collector?') && act(() => api('admin/collectors/' + c.id, 'DELETE'), 'Revoked')}>Revoke</button></div>)}</div>
         </Card>
       </div>
     </div>); }}</Load>
   </>);
 }
-function Collector({ token }: { token: string }) {
+type BackupPlatform = 'mac' | 'linux' | 'windows';
+const PLATFORM_META: Record<BackupPlatform, { label: string; file: string; collectorName: string; cmd: (origin: string, token: string) => string; hint: string }> = {
+  mac: {
+    label: 'Mac',
+    file: 'external-backup-mac.sh',
+    collectorName: 'Mac',
+    cmd: (o, t) => `bash ~/Downloads/external-backup-mac.sh install ${o} ${t}`,
+    hint: 'Run in Terminal. Backups go to ~/LedgerBackups by default.',
+  },
+  linux: {
+    label: 'Linux',
+    file: 'external-backup-linux.sh',
+    collectorName: 'Linux',
+    cmd: (o, t) => `bash ~/Downloads/external-backup-linux.sh install ${o} ${t}`,
+    hint: 'Run in a terminal. Requires curl and crontab. Backups go to ~/LedgerBackups by default.',
+  },
+  windows: {
+    label: 'Windows',
+    file: 'external-backup-windows.ps1',
+    collectorName: 'Windows',
+    cmd: (o, t) => `powershell -ExecutionPolicy Bypass -File "$env:USERPROFILE\\Downloads\\external-backup-windows.ps1" install ${o} ${t}`,
+    hint: 'Run in PowerShell. Backups go to %USERPROFILE%\\LedgerBackups by default.',
+  },
+};
+
+function ExternalBackupSetup() {
   const { modal, toast } = useApp();
-  const cmd = `bash ~/Downloads/mac-collector.sh install ${location.origin} ${token}`;
-  return <Modal title="Set up the Mac collector" onClose={() => modal(null)}>
-    <p>1. <a href="/api/admin/collector-script">Download mac-collector.sh</a> on your Mac.</p>
-    <p>2. Run this in Terminal. The token is shown only once.</p><pre>{cmd}</pre>
-    <p className="small muted">Backups go to ~/LedgerBackups (one copy). Re-run install after downloading an updated script to change schedule.</p>
-    <div className="mf"><button className="btn" onClick={() => copy(cmd, toast)}>Copy command</button><button className="btn primary" onClick={() => modal(null)}>Done</button></div>
-  </Modal>;
+  const { act } = useAct();
+  const [platform, setPlatform] = useState<BackupPlatform>('mac');
+  const [token, setToken] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const meta = PLATFORM_META[platform];
+  const origin = typeof location !== 'undefined' ? location.origin : '';
+  const continueSetup = async () => {
+    setBusy(true);
+    try {
+      const r = await act(() => api('admin/collectors', 'POST', { name: meta.collectorName }));
+      if (r?.token) setToken(r.token);
+    } finally { setBusy(false); }
+  };
+  const cmd = token ? meta.cmd(origin, token) : '';
+  return (
+    <Modal title="Set up external backup" onClose={() => modal(null)}>
+      {!token ? <>
+        <p className="muted">Choose where you want an extra copy of the encrypted server backup.</p>
+        <div style={{ margin: '12px 0' }}>
+          <Seg opts={[['mac', 'Mac'], ['windows', 'Windows'], ['linux', 'Linux']]} value={platform} onChange={(v) => setPlatform(v as BackupPlatform)} />
+        </div>
+        <p className="small muted">{meta.hint}</p>
+        <div className="mf"><button className="btn" onClick={() => modal(null)}>Cancel</button><button className="btn primary" disabled={busy} onClick={continueSetup}>{busy ? 'Creating…' : 'Continue'}</button></div>
+      </> : <>
+        <p className="small muted">Platform: <b>{meta.label}</b> · token shown only once</p>
+        <p>1. <a href={`/api/admin/collector-script/${platform}`} download>{meta.file}</a></p>
+        <p>2. Run this command on that {meta.label} computer:</p>
+        <pre>{cmd}</pre>
+        <p className="small muted">{meta.hint} Re-run install after downloading an updated script to pick up schedule changes.</p>
+        <div className="mf"><button className="btn" onClick={() => copy(cmd, toast)}>Copy command</button><button className="btn primary" onClick={() => modal(null)}>Done</button></div>
+      </>}
+    </Modal>
+  );
 }

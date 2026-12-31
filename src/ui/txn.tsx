@@ -88,7 +88,7 @@ function CardUnsettled({ cardId, editTxnId, selected, onChange }: { cardId: numb
   };
   return (
     <div className="full box stack" data-testid="card-unsettled">
-      <div className="small muted">Unsettled charges on this card — tick what this payment covers. The amount updates to the total of your selection.</div>
+      <div className="small muted">Tick charges this payment covers. The amount matches your selection.</div>
       {loading && <div className="small muted">Loading…</div>}
       {!loading && !rows.length && <div className="small muted">No pending charges on this card.</div>}
       {rows.map((r) => (

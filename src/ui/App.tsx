@@ -77,7 +77,7 @@ function Shell() {
   const [url, setUrl] = useState(location.pathname + location.search);
   const [hidden, setHidden] = useState(() => localStorage.getItem('hide') === '1');
   const [toasts, setToasts] = useState<any[]>([]); const [node, setNode] = useState<React.ReactNode>(null);
-  const [menu, setMenu] = useState(false); const [stale, setStale] = useState(false);
+  const [menu, setMenu] = useState(false);
   const n = useRef(0);
 
   const refresh = useCallback(async () => {
@@ -99,8 +99,6 @@ function Shell() {
     const k = (e: KeyboardEvent) => { if (e.metaKey || e.ctrlKey || e.altKey || /INPUT|TEXTAREA|SELECT/.test((e.target as any).tagName) || document.querySelector('.overlay')) return; if (e.key === 'n') { e.preventDefault(); openTxn(); } if (e.key === 'h') toggle(); };
     window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k);
   }, [openTxn]);
-  useEffect(() => { if (b?.user.is_admin) api('admin').then((d) => setStale(d.backup.stale)).catch(() => {}); }, [b?.user.is_admin]);
-
   const [path, search] = url.split('?');
   const query = useMemo(() => new URLSearchParams(search || ''), [search]);
   const ctx: AppCtx = useMemo(() => ({ b, ver, refresh, hidden, toast, go, query, openTxn, modal: setNode }), [b, ver, refresh, hidden, toast, go, query, openTxn]);
@@ -114,7 +112,7 @@ function Shell() {
       <div className="shell">
         <aside className={'side' + (menu ? ' open' : '')}>
           <Brand />
-          <nav className="nav">{nav.map(([h, links]) => <div key={h}><div className="navh">{h}</div>{links.map((l) => <Link key={l} to={l} className={path === l ? 'on' : ''}>{PAGES[l][0]}{l === '/recurring' && b.pending > 0 && <span className="badge">{b.pending}</span>}{l === '/admin' && stale && <span className="badge">!</span>}</Link>)}</div>)}</nav>
+          <nav className="nav">{nav.map(([h, links]) => <div key={h}><div className="navh">{h}</div>{links.map((l) => <Link key={l} to={l} className={path === l ? 'on' : ''}>{PAGES[l][0]}{l === '/recurring' && b.pending > 0 && <span className="badge">{b.pending}</span>}</Link>)}</div>)}</nav>
         </aside>
         {menu && <div style={{ position: 'fixed', inset: 0, zIndex: 55 }} onClick={() => setMenu(false)} />}
         <div className="main">
@@ -126,7 +124,6 @@ function Shell() {
             <button className="btn primary add" onClick={() => openTxn()} title="Add (N)">+ Add</button>
           </header>
           <main className="content">
-            {stale && path === '/' && <div className="note warn">No backup has been collected in the last 3 days. <Link to="/admin">Check backups</Link></div>}
             <Guide />
             {Page ? <Boundary key={path}><Page /></Boundary> : <div className="empty">Page not found. <Link to="/">Go home</Link></div>}
           </main>

@@ -7,7 +7,7 @@ import { optLabel } from '../shared/resources';
 const STATUS: Record<string, [string, string]> = { done: ['Reached', 'good'], ontrack: ['On track', 'good'], behind: ['Behind', 'warn'], overdue: ['Overdue', 'bad'], open: ['No deadline', ''] };
 const SPLIT_HINT: Record<string, string> = {
   priority: 'Covers each goal’s planned monthly amount, then the rest by priority (1 = highest).',
-  weighted: 'Splits your amount across goals—more to priority 1, less to priority 5.',
+  weighted: 'Spreads by priority: more to 1, less to 5.',
   even: 'Splits the same amount to every goal that still needs funding.',
 };
 const dur = (m: number | null) => (m === null ? 'Not at this pace' : m === 0 ? 'Now' : m < 12 ? `${m} mo` : `${Math.floor(m / 12)}y ${m % 12 ? (m % 12) + 'm' : ''}`);
@@ -97,7 +97,7 @@ function Allocate() {
   };
   const total = sum(rows || [], (r) => r.amount || 0);
   return (
-    <FormModal title="Allocate money across goals" submit="Allocate" onSubmit={() => { if (!rows?.length || total <= 0) throw new Error(emptyReason || "Can't allocate — suggest a split with amounts first"); return api('goals/allocate', 'POST', { allocations: rows, account_id: acct, count_saving: count }); }}>
+    <FormModal title="Allocate money across goals" submit="Allocate" onSubmit={() => { if (!rows?.length || total <= 0) throw new Error(emptyReason || "Can't allocate. Suggest a split with amounts first."); return api('goals/allocate', 'POST', { allocations: rows, account_id: acct, count_saving: count }); }}>
       <F l="Amount to allocate"><MoneyIn v={amount} set={setAmount} autoFocus /></F>
       <F l="How to split" help={SPLIT_HINT[strategy] || SPLIT_HINT.priority}><select value={strategy} onChange={(e) => { setS(e.target.value); if (rows) propose(e.target.value); }}><option value="priority">Monthly needs, then priority</option><option value="weighted">Weighted by priority</option><option value="even">Evenly</option></select></F>
       <div className="full"><button type="button" className="btn" disabled={!amount} onClick={() => propose()}>Suggest split</button></div>

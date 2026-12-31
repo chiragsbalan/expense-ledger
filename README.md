@@ -14,18 +14,61 @@ Docker Compose includes a **`stock-api`** sidecar (same [Indian Stock Market API
 | `backup` | Nightly encrypted snapshot of the database and attachments |
 | `db` | PostgreSQL 17 |
 
-## Quick start (Docker, recommended)
+## Install from a GitHub Release (recommended for most people)
+
+On the repo **[Releases](https://github.com/chiragsbalan/expense-ledger/releases)** page, download the latest **`ledger-docker-vX.Y.Z.zip`**. It is a full stack, not a single Dockerfile:
+
+- `docker-compose.yml`: which containers to run  
+- `docker-up.sh`: creates passwords and starts Docker  
+- `INSTALL.txt`: short steps  
 
 ```bash
-sudo apt install docker.io docker-compose-plugin age openssl
-git clone https://github.com/chiragsbalan/expense-ledger.git && cd expense-ledger
-chmod +x scripts/docker-up.sh
-./scripts/docker-up.sh
+unzip ledger-docker-v1.0.0.zip -d ledger && cd ledger
+chmod +x docker-up.sh && ./docker-up.sh
 ```
 
-Open the URL printed in the terminal (default **http://localhost:8080**). The **setup wizard** checks database and backup services, creates your **admin account**, and optionally configures the **AI assistant**—no shell commands.
+Open the printed URL and finish the **setup wizard**. Docker will **download the app images** on first start (built from this repo and published to GitHub Container Registry).
 
-Data and generated secrets live in **`.ledger-data/`** (override with `LEDGER_DATA_DIR`). **Copy `.ledger-data/secrets/backup.key` and `.ledger-data/.env` somewhere safe**; backups cannot be restored without the key.
+To cut a new release: tag `v1.0.0` and push, or run the **Release install bundle** workflow manually on GitHub Actions.
+
+---
+
+## Install from published images (curl, no zip)
+
+**Source code** lives on GitHub. **Ready-to-run images** are built from that repo and published to [GitHub Container Registry](https://docs.github.com/packages/working-with-a-github-packages-registry/working-with-the-container-registry) (`ghcr.io`) when `main` is updated, like pulling `postgres` or `nextcloud` from Docker Hub.
+
+You do **not** need to clone the repo or run `npm build`. Docker downloads the images; a small install script creates local passwords and starts the stack.
+
+```bash
+sudo apt install docker.io docker-compose-plugin age openssl curl
+mkdir ledger && cd ledger
+curl -fsSL https://raw.githubusercontent.com/chiragsbalan/expense-ledger/main/scripts/docker-up.sh -o docker-up.sh
+chmod +x docker-up.sh
+./docker-up.sh
+```
+
+Open the URL printed (default **http://localhost:8080**). The **setup wizard** in the browser creates your admin account, runs sanity checks, and optional AI settings.
+
+Data lives in **`ledger/.ledger-data/`**. Back up **`secrets/backup.key`** and **`.env`** outside the server.
+
+### Maintainer: publish images
+
+Pushes to `main` run [`.github/workflows/docker-publish.yml`](.github/workflows/docker-publish.yml), which pushes:
+
+| Image | Role |
+| --- | --- |
+| `ghcr.io/chiragsbalan/ledger-app` | Web app + API |
+| `ghcr.io/chiragsbalan/ledger-backup` | Encrypted backups |
+| `ghcr.io/chiragsbalan/ledger-stock-api` | Indian stock quotes sidecar |
+
+After the first workflow run, open **GitHub → your profile → Packages**, open each package, and set visibility to **Public** so others can `pull` without signing in.
+
+### Developers: build from source
+
+```bash
+git clone https://github.com/chiragsbalan/expense-ledger.git && cd expense-ledger
+LEDGER_BUILD_LOCAL=1 ./scripts/docker-up.sh
+```
 
 ## First run (manual / existing installs)
 
@@ -36,7 +79,7 @@ sudo apt install docker.io docker-cli docker-compose age openssl
 
 Open the app in a browser for the setup wizard, or run `./scripts/ledger setup` for a one-time invite link on the command line.
 
-**Copy `secrets/backup.key` somewhere safe outside this server and your Mac**, such as a password manager. Backups cannot be restored without it. Keep a copy of `.env` too.
+**Copy `secrets/backup.key` somewhere safe outside this server**, such as a password manager. Backups cannot be restored without it. Keep a copy of `.env` too.
 
 Invite other people from the **Admin** page.
 
@@ -50,12 +93,11 @@ Invite other people from the **Admin** page.
 ./scripts/ledger reset <username>   # one-time password reset link
 ```
 
-## Backups to a Mac
+## External backup
 
-1. Open **Admin → Mac collector → Set up**, download the script and run the command shown on your Mac.
-2. The Mac fetches the newest server backup every Sunday at 10:00 (local time) into `~/LedgerBackups` and keeps only that one file.
-3. The server keeps the last 3 encrypted snapshots (`BACKUP_KEEP`).
-4. The Admin page warns when nothing has been collected for 3 days.
+1. Open **Admin → External backup → Set up**, pick **Mac**, **Windows**, or **Linux**, download the script, and run the command shown.
+2. That machine fetches the server backup every Sunday at 10:00 (local time) and keeps only the latest copy.
+3. The server keeps the last 3 encrypted snapshots (`BACKUP_KEEP`). Optional; skip if you only use on-server backups.
 
 ## Restore
 

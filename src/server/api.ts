@@ -252,7 +252,24 @@ A('POST', 'admin/users/:id/:action', async (c) => {
 A('POST', 'admin/backup', () => B.requestBackup());
 A('POST', 'admin/collectors', (c) => B.createCollector(c.body.name));
 A('DELETE', 'admin/collectors/:id', async (c) => { await (await sys()).q('delete from collectors where id=$1', [id(c)]); return { ok: true }; });
-A('GET', 'admin/collector-script', async () => file(await fs.promises.readFile('./scripts/mac-collector.sh', 'utf8'), 'mac-collector.sh', 'text/x-shellscript'));
+const collectorScript = (platform: string) => {
+  const p = platform.toLowerCase();
+  const map: Record<string, [string, string, string]> = {
+    mac: ['./scripts/external-backup-mac.sh', 'external-backup-mac.sh', 'text/x-shellscript'],
+    linux: ['./scripts/external-backup-linux.sh', 'external-backup-linux.sh', 'text/x-shellscript'],
+    windows: ['./scripts/external-backup-windows.ps1', 'external-backup-windows.ps1', 'text/plain'],
+  };
+  return map[p] ?? null;
+};
+A('GET', 'admin/collector-script/:platform', async (c) => {
+  const spec = collectorScript(c.p[0]);
+  if (!spec) bad('Unknown platform. Use mac, linux, or windows.');
+  return file(await fs.promises.readFile(spec[0], 'utf8'), spec[1], spec[2]);
+});
+A('GET', 'admin/collector-script', async () => {
+  const spec = collectorScript('mac')!;
+  return file(await fs.promises.readFile(spec[0], 'utf8'), 'mac-collector.sh', spec[2]);
+});
 
 const stream = (p: string, name: string) => new Response(Readable.toWeb(fs.createReadStream(p)) as any, { headers: { 'content-type': 'application/octet-stream', 'content-length': String(fs.statSync(p).size), 'content-disposition': `attachment; filename="${name}"` } });
 A('GET', 'admin/backups/:name', async (c) => stream(await B.backupPath(c.p[0]), c.p[0]));
