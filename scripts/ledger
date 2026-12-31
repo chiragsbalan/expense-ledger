@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Convenience wrapper: ./scripts/ledger <command>
+set -euo pipefail
+cd "$(dirname "$0")/.."
+DC="docker compose"
+docker info >/dev/null 2>&1 || DC="sudo docker compose"
+cmd="${1:-help}"; shift || true
+case "$cmd" in
+  setup|invite|reset|users|jobs) $DC exec -T app node dist/cli.js "$cmd" "$@" ;;
+  qa-reset)
+    cred="$(dirname "$0")/../.cursor/qa-account.json"
+    if [[ ! -f "$cred" ]]; then echo "Missing $cred" >&2; exit 1; fi
+    pass="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["password"])' "$cred")"
+    name="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1])).get("name","QA Test"))' "$cred")"
+    $DC exec -T -e QA_PASSWORD="$pass" -e QA_NAME="$name" app node dist/cli.js qa-reset
+    ;;
+  up) $DC up -d --build ;;
+  down) $DC down ;;
+  status) $DC ps ;;
+  logs) $DC logs --tail 100 -f "$@" ;;
+  backup) $DC exec -T backup backup.sh now ;;
+  backups) $DC exec -T backup sh -c 'ls -l /backups' ;;
+  *) echo "Usage: $0 {up|down|status|logs [service]|backup|backups|setup|invite [label]|reset <username>|users|jobs|qa-reset}" ;;
+esac

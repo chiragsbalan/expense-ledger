@@ -1,0 +1,22 @@
+---
+description: Use the QA test account for all testing; keep fixture data in sync with app changes
+alwaysApply: true
+---
+
+# QA test account
+
+Never sign in as, mutate, or use the live data of real people (including `chirag4real`). All browser checks, API checks, seed data, and exploratory testing belong on the dummy account.
+
+- Credentials: `.cursor/qa-account.json` (username `qatest`)
+- App: `http://192.168.88.26`
+- Reset and refill fixtures: `./scripts/ledger qa-reset`
+- Fixture source: `src/qa/seed.ts`
+- Live suite: `node tests/qa-live.mjs` (reset afterwards if it mutated fixtures)
+
+Whenever the app changes:
+1. Update `src/qa/seed.ts` so fixtures still cover the new or changed behaviour, including edge cases.
+2. Remove fixture rows that no longer match the product.
+3. Run `./scripts/ledger qa-reset` so the live QA account matches the current app.
+4. Re-test on `qatest` only. If a mutation test changes fixtures, reset afterwards.
+
+Do not delete or rewrite a real user's records to make a test pass. Ephemeral users created by `tests/run.ts` are allowed only if they are deleted at the end and are never a real person's account.
