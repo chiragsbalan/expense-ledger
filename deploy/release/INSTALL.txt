@@ -1,19 +1,48 @@
-Ledger: install from this zip (GitHub Release)
-==============================================
+Ledger: headless Linux install (Docker)
+=======================================
 
-You need: Docker with Compose, age, openssl (see README on GitHub for apt packages).
+You need Docker with Compose, age, openssl, curl, and unzip on the server.
 
-1. Unzip this folder anywhere, e.g. ~/ledger
+Debian / Ubuntu:
+
+  sudo apt update
+  sudo apt install -y docker.io docker-compose-plugin age openssl curl unzip
+
+Optional: run docker without sudo (log out and back in after):
+
+  sudo usermod -aG docker "$USER"
+
+Or use: sudo ./docker-up.sh
+
+Install from this zip
+---------------------
+
+1. Unzip anywhere, e.g. ~/ledger
 2. cd into that folder
-3. Run:  chmod +x docker-up.sh && ./docker-up.sh
-4. Open the URL printed in the terminal (default http://localhost:8080)
-5. Complete the setup wizard in the browser (admin account, optional AI)
-6. (Optional) Admin → External backup: weekly copy to another Mac, Windows, or Linux PC
+3. chmod +x docker-up.sh && ./docker-up.sh
+4. Answer port and confirm this server's LAN IP (for access from your network)
+5. On a phone or PC on the same network, open the URL printed at the end
+6. Finish the browser setup wizard (admin account, optional AI)
 
-This zip contains docker-compose.yml and docker-up.sh. On first start, Docker
-downloads the application images (from GitHub Container Registry, built from
-the expense-ledger repository).
+Install without zip (one folder on the server)
+----------------------------------------------
+
+  mkdir -p ~/ledger && cd ~/ledger
+  curl -fsSL https://raw.githubusercontent.com/chiragsbalan/expense-ledger/main/scripts/install.sh | bash
+
+Or download docker-up.sh from the same repo path and run ./docker-up.sh
+
+What this zip contains
+----------------------
+
+docker-compose.yml, docker-up.sh, and this file. On first start, Docker pulls
+application images from GitHub Container Registry.
 
 Keep .ledger-data/secrets/backup.key and .ledger-data/.env somewhere safe.
+
+Updates (from the install folder):
+
+  docker compose --env-file .ledger-data/.env pull
+  docker compose --env-file .ledger-data/.env up -d
 
 More help: https://github.com/chiragsbalan/expense-ledger

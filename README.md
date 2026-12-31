@@ -14,42 +14,46 @@ Docker Compose includes a **`stock-api`** sidecar (same [Indian Stock Market API
 | `backup` | Nightly encrypted snapshot of the database and attachments |
 | `db` | PostgreSQL 17 |
 
-## Install from a GitHub Release (recommended for most people)
+## Install on a headless Linux server (Docker)
 
-On the repo **[Releases](https://github.com/chiragsbalan/expense-ledger/releases)** page, download the latest **`ledger-docker-vX.Y.Z.zip`**. It is a full stack, not a single Dockerfile:
+Works like other container homelab apps: install Docker, run one script in SSH, finish account setup in a browser on your phone or laptop. You do **not** clone this repo or run `npm build`.
 
-- `docker-compose.yml`: which containers to run  
-- `docker-up.sh`: creates passwords and starts Docker  
-- `INSTALL.txt`: short steps  
+### 1. Packages (Debian / Ubuntu)
 
 ```bash
-unzip ledger-docker-v1.0.0.zip -d ledger && cd ledger
+sudo apt update
+sudo apt install -y docker.io docker-compose-plugin age openssl curl unzip
+```
+
+Optional: `sudo usermod -aG docker "$USER"` then log in again so you can run Docker without `sudo`. Or use `sudo ./docker-up.sh`.
+
+### 2. Run the installer
+
+**From a GitHub Release zip** ([Releases](https://github.com/chiragsbalan/expense-ledger/releases)):
+
+```bash
+mkdir -p ~/ledger && cd ~/ledger
+curl -fsSL -o ledger.zip \
+  https://github.com/chiragsbalan/expense-ledger/releases/download/v1.0.1/ledger-docker-v1.0.1.zip
+unzip -o ledger.zip
 chmod +x docker-up.sh && ./docker-up.sh
 ```
 
-Open the printed URL and finish the **setup wizard**. Docker will **download the app images** on first start (built from this repo and published to GitHub Container Registry).
-
-To cut a new release: tag `v1.0.0` and push, or run the **Release install bundle** workflow manually on GitHub Actions.
-
----
-
-## Install from published images (curl, no zip)
-
-**Source code** lives on GitHub. **Ready-to-run images** are built from that repo and published to [GitHub Container Registry](https://docs.github.com/packages/working-with-a-github-packages-registry/working-with-the-container-registry) (`ghcr.io`) when `main` is updated, like pulling `postgres` or `nextcloud` from Docker Hub.
-
-You do **not** need to clone the repo or run `npm build`. Docker downloads the images; a small install script creates local passwords and starts the stack.
+**Or one command** (downloads `docker-up.sh` into `~/ledger`):
 
 ```bash
-sudo apt install docker.io docker-compose-plugin age openssl curl
-mkdir ledger && cd ledger
-curl -fsSL https://raw.githubusercontent.com/chiragsbalan/expense-ledger/main/scripts/docker-up.sh -o docker-up.sh
-chmod +x docker-up.sh
-./docker-up.sh
+curl -fsSL https://raw.githubusercontent.com/chiragsbalan/expense-ledger/main/scripts/install.sh | bash
 ```
 
-Open the URL printed (default **http://localhost:8080**). The **setup wizard** in the browser creates your admin account, runs sanity checks, and optional AI settings.
+The script asks for **port** and confirms this server’s **LAN address** so phones and PCs on your network can open Ledger. It creates secrets, pulls images from [GitHub Container Registry](https://github.com/chiragsbalan/expense-ledger/pkgs/container/ledger-app), and starts the stack.
 
-Data lives in **`ledger/.ledger-data/`**. Back up **`secrets/backup.key`** and **`.env`** outside the server.
+### 3. Browser (any device on your network)
+
+Open the URL printed at the end. Complete the **setup wizard** (admin account, optional AI).
+
+Data and secrets: **`~/ledger/.ledger-data/`** (back up **`secrets/backup.key`** and **`.env`**).
+
+To cut a new release zip: run **Release install bundle** on GitHub Actions or push a `v*` tag.
 
 ### Maintainer: publish images
 
