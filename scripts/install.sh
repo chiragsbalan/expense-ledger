@@ -1,27 +1,24 @@
 #!/usr/bin/env bash
-# First-time install. Safe to re-run: existing secrets are kept.
+# Install Ledger on Linux (Docker). Usage:
+#   curl -fsSL https://raw.githubusercontent.com/chiragsbalan/expense-ledger/main/scripts/install.sh | bash
+# Or: LEDGER_HOME=~/ledger bash install.sh
 set -euo pipefail
-cd "$(dirname "$0")/.."
-command -v age-keygen >/dev/null || { echo "Install age first: sudo apt install age"; exit 1; }
-mkdir -p secrets && chmod 700 secrets
-[ -f secrets/backup.key ] || (umask 077; age-keygen -o secrets/backup.key 2>/dev/null)
-if [ ! -f .env ]; then
-  ip=$(hostname -I | awk '{print $1}')
-  port="${APP_PORT:-80}"
-  url="http://$ip"; [ "$port" = 80 ] || url="$url:$port"
-  (umask 077; cat > .env <<ENV
-DB_PASSWORD=$(openssl rand -hex 24)
-APP_SECRET=$(openssl rand -hex 32)
-AGE_RECIPIENT=$(age-keygen -y secrets/backup.key)
-APP_PORT=$port
-APP_URL=$url
-BACKUP_HOUR=2
-BACKUP_KEEP=3
-# Optional shared AI model for all users (OpenAI-compatible endpoint)
-AI_BASE_URL=
-AI_MODEL=
-AI_API_KEY=
-ENV
-  )
+
+REPO="${LEDGER_REPO:-chiragsbalan/expense-ledger}"
+BRANCH="${LEDGER_BRANCH:-main}"
+RAW="https://raw.githubusercontent.com/$REPO/$BRANCH"
+LEDGER_HOME="${LEDGER_HOME:-$HOME/ledger}"
+
+need() { command -v "$1" >/dev/null || { echo "Install $1 first." >&2; exit 1; }; }
+
+mkdir -p "$LEDGER_HOME"
+cd "$LEDGER_HOME"
+
+if [ ! -f docker-up.sh ]; then
+  need curl
+  echo "Downloading install script into $LEDGER_HOME"
+  curl -fsSL "$RAW/scripts/docker-up.sh" -o docker-up.sh
 fi
-./scripts/ledger up
+chmod +x docker-up.sh
+export LEDGER_HOME
+exec "$LEDGER_HOME/docker-up.sh"
