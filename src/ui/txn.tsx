@@ -353,7 +353,7 @@ export function TxnForm({ init }: { init: any }) {
           {edit && simple && !v.refund_of && <button type="button" className="btn hide-m" onClick={() => openTxn({ ...edit.input, date: b.today, key: 'd' + edit.id })}>Duplicate</button>}
           <span className="grow" />
           <button type="button" className="btn danger" onClick={() => modal(null)}>Cancel</button>
-          <button className="btn primary big" disabled={busy}>{busy ? 'Saving…' : edit ? 'Save' : 'Add'}</button>
+          <button className="btn primary" disabled={busy}>{busy ? 'Saving…' : edit ? 'Save' : 'Add'}</button>
         </div>
       </form>
     </Modal>
