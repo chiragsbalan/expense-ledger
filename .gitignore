@@ -8,6 +8,7 @@ data
 *.tsbuildinfo
 next-env.d.ts
 secrets
+.cursor/qa-account.json
 backups
 *.pem
 *.key
